@@ -264,7 +264,7 @@ textarea.input { field-sizing: content; min-height: 3.2em; max-height: 50vh; ove
 .micbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 18px; border-radius: 99px; border: 1.5px solid var(--rose); background: #fff; color: var(--rose-deep); font-weight: 700; font-size: 16px; cursor: pointer; }
 .micbtn svg { width: 22px; height: 22px; fill: currentColor; }
 .micbtn.on { background: var(--rose); color: #fff; }
-.mic-hint { font-size: 13px; color: var(--soft); margin: 0; flex: 1 1 200px; }
+.mic-hint { font-size: 13px; color: var(--soft); margin: 0; flex: 1 1 200px; white-space: pre-line; }
 .opt { display: block; width: 100%; text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; cursor: pointer; }
 .opt[aria-checked="true"] { border-color: var(--rose); background: #fff8fa; box-shadow: 0 0 0 2px rgba(196, 54, 95, 0.15); }
 .opt b { display: block; font-size: 17px; }
@@ -601,7 +601,8 @@ function makeRecognizer(cb) {
         const code = ev && ev.error;
         if (code === 'no-speech' || code === 'aborted') return;
         errored = true;
-        if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture' || code === 'language-not-supported') SpeechIn.broken = true;
+        // 권한 거부·마이크 사용 중은 허락하거나 정리한 뒤 다시 해 볼 수 있으니 앱 전체를 끄지 않는다
+        if (code === 'language-not-supported') SpeechIn.broken = true;
         cb.onFail(code || 'error');
       };
       rec.onend = () => {
@@ -613,7 +614,7 @@ function makeRecognizer(cb) {
         if (quickEnd) {
           SpeechIn.quick += 1;
           if (SpeechIn.quick >= (cb.quickFails || 2)) {
-            if (SpeechIn.quick >= 2) SpeechIn.broken = true;
+            // 허락 창이 뜨는 사이에 바로 끝나는 일이 흔해서 앱 전체를 끄지 않고 이번 시도만 실패로 본다
             cb.onFail('silent-end');
             return;
           }
@@ -630,13 +631,56 @@ function makeRecognizer(cb) {
   return api;
 }
 const micSvg = () => h('span', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>' });
+// 마이크 허락 창을 한 번 더 띄워 본다. 허락되면 true.
+async function askMicOnce() {
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+    st.getTracks().forEach((t) => t.stop());
+    return true;
+  } catch (e) { return false; }
+}
+const isDenied = (code) => code === 'not-allowed' || code === 'service-not-allowed';
+// 마이크(또는 카메라와 마이크) 권한을 켜는 방법 (기기별)
+function micPermHelp(what = '마이크') {
+  const android = /Android/.test(UA);
+  const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(UA);
+  let steps;
+  if (inApp) steps = [`메신저 안의 브라우저라 ${what}가 막힐 수 있어요. 오른쪽 위 메뉴에서 “다른 브라우저로 열기”를 눌러 주세요.`];
+  else if (IS_IOS) steps = [`아이폰 설정 → 앱 → Safari(또는 Chrome) → ${what}를 “허용”으로 바꿔 주세요.`];
+  else if (android) steps = [
+    IS_STANDALONE ? '1. 크롬 앱 → 오른쪽 위 ⋮ → 설정 → 사이트 설정으로 가세요.' : '1. 주소창 왼쪽 아이콘 → 권한을 누르세요.',
+    `2. ${what}에서 ${location.hostname || '이 사이트'}를 “허용”으로 바꿔 주세요.`,
+    `3. 휴대폰 설정 → 애플리케이션 → Chrome → 권한에서 ${what}가 허용인지도 봐 주세요.`,
+    '4. 허락 창이 안 눌리면 화면 위에 떠 있는 녹화 버튼·말풍선 같은 것을 끄고 해 주세요.'];
+  else steps = [`주소창의 자물쇠 아이콘 → 사이트 권한에서 ${what}를 허용으로 바꿔 주세요.`];
+  const last = what === '마이크' ? '바꾼 뒤 다시 눌러 주세요. 자판의 마이크(🎤)로 말해도 돼요.' : '바꾼 뒤 이 화면으로 돌아와 다시 눌러 주세요.';
+  return [`${what}를 쓸 수 있게 허락해 주세요.`, ...steps, last].join('\n');
+}
+// 카메라와 마이크를 함께 허락받는다. 'ok' | 'denied' | 'fail' | 'nodev'
+const PERM_KEY = 'if-perm-ok';
+const permOk = () => { try { return localStorage.getItem(PERM_KEY) === '1'; } catch (e) { return false; } };
+async function askCamMic() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'nodev';
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
+    st.getTracks().forEach((t) => t.stop());
+    try { localStorage.setItem(PERM_KEY, '1'); } catch (e) {}
+    return 'ok';
+  } catch (e) {
+    return e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'denied' : 'fail';
+  }
+}
+window.IF_askCamMic = askCamMic; // 아래 설치 안내 막대에서 쓴다
+window.IF_camMicHelp = () => micPermHelp('카메라와 마이크');
+window.IF_permOk = permOk;
+const SR_OFF_HINT = '마이크는 허락돼 있는데 휴대폰의 음성 인식이 꺼져 있는 것 같아요.\n휴대폰 설정 → 애플리케이션 → Google → 사용(또는 업데이트)을 확인해 주세요.\n';
 // 글 쓰는 칸 아래에 큰 "말로 입력" 버튼을 붙인다. opts: { replace(칸을 통째로 바꿈), transform(text) }
 function micField(input, opts = {}) {
   const hint = h('p', { class: 'mic-hint', 'aria-live': 'polite' });
   const label = h('span', null, '말로 입력');
   const btn = h('button', { class: 'micbtn', type: 'button', 'aria-label': `${josa(opts.label || '이 칸', '을', '를')} 말로 입력하기` }, micSvg(), label);
   const row = h('div', { class: 'microw' }, btn, hint);
-  let rc = null, base = '';
+  let rc = null, base = '', fails = 0, micAllowed = false;
   const unavailable = (msg) => { btn.hidden = true; hint.textContent = msg || KEYBOARD_MIC_HINT; };
   if (!SpeechIn.supported || SpeechIn.broken) unavailable(`이 화면에서는 말로 입력 버튼을 쓸 수 없어요. ${KEYBOARD_MIC_HINT}`);
   const setOn = (on) => { btn.classList.toggle('on', on); label.textContent = on ? '듣고 있어요 (누르면 멈춰요)' : '말로 입력'; btn.setAttribute('aria-pressed', String(on)); };
@@ -660,11 +704,24 @@ function micField(input, opts = {}) {
     rc = makeRecognizer({
       continuous: false, quickFails: 1,
       onAbort: () => setOn(false),
-      onText: (fin, interim) => setVal(base + fin + interim),
+      onText: (fin, interim) => { fails = 0; setVal(base + fin + interim); },
       onFail: (code) => {
         setOn(false);
         if (code === 'network') { hint.textContent = '인터넷이 연결되어 있어야 해요. 연결을 확인하고 다시 눌러 주세요.'; return; } // 잠깐의 오류라 버튼은 그대로 둔다
-        unavailable(code === 'not-allowed' || code === 'service-not-allowed' ? `마이크를 쓸 수 없어요. ${KEYBOARD_MIC_HINT}` : KEYBOARD_MIC_HINT);
+        if (isDenied(code)) {
+          // 버튼은 그대로 두고, 허락 창을 한 번 더 띄워 본 뒤 안 되면 켜는 방법을 알려 준다
+          if (micAllowed) { hint.textContent = SR_OFF_HINT + KEYBOARD_MIC_HINT; return; } // 마이크는 되는데 또 막힘 → 음성 인식 쪽 문제
+          hint.textContent = '마이크 허락을 확인하고 있어요…';
+          askMicOnce().then((ok) => { micAllowed = ok; hint.textContent = ok ? '마이크를 쓸 수 있어요. 버튼을 다시 눌러 주세요.' : micPermHelp(); });
+          return;
+        }
+        if (code === 'silent-end' || code === 'audio-capture') {
+          fails += 1;
+          hint.textContent = code === 'audio-capture' ? '마이크를 다른 앱이 쓰고 있을 수 있어요. 통화나 녹음을 끄고 다시 눌러 주세요.' : '잘 못 들었어요. 버튼을 누르고 바로 말씀해 주세요.';
+          if (fails >= 3) hint.textContent += ` 계속 안 되면 ${KEYBOARD_MIC_HINT}`;
+          return;
+        }
+        unavailable(KEYBOARD_MIC_HINT);
       },
       onEnd: () => setOn(false),
     });
@@ -1839,6 +1896,35 @@ SCREENS.age = () => {
   return { el };
 };
 
+/* 0.4 카메라·마이크 허락 (설치한 앱을 처음 열 때) */
+SCREENS.perm = () => {
+  const next = () => go(Settings.v.age ? 'home' : 'age');
+  const hint = h('p', { class: 'sub', 'aria-live': 'polite', style: 'white-space:pre-line' });
+  const btn = h('button', { class: 'btn', type: 'button', onClick: async () => {
+    btn.disabled = true; hint.textContent = '허락 창이 뜨면 “허용”이 들어간 버튼을 눌러 주세요.';
+    const r = await askCamMic();
+    btn.disabled = false;
+    if (r === 'ok' || r === 'nodev') { next(); return; }
+    btn.textContent = '다시 확인하기';
+    skip.hidden = r === 'denied'; // 거절이면 막고, 기기 문제(카메라 없음·다른 앱이 사용 중)면 넘어갈 수 있게 한다
+    hint.textContent = r === 'denied' ? micPermHelp('카메라와 마이크') : '카메라나 마이크를 켜지 못했어요. 통화·녹화 중인 다른 앱을 끄고 다시 눌러 주세요.';
+  } }, '카메라·마이크 허락하기');
+  const skip = h('button', { class: 'linkbtn', type: 'button', hidden: true, onClick: next }, '일단 계속하기');
+  const inbox = h('button', { class: 'linkbtn', type: 'button', hidden: true, onClick: next }, '편지함만 보기 (촬영은 허락한 뒤에 돼요)');
+  // 이미 남긴 편지가 있는 사람은 막지 않는다(저장한 영상을 꺼내 갈 수 있어야 한다)
+  Promise.resolve().then(async () => {
+    let has = false;
+    try { has = Draft.all().length > 0 || (await dbListLetters()).length > 0; } catch (e) { has = true; }
+    if (has) inbox.hidden = false;
+  });
+  const el = h('div', { class: 'page' },
+    header(),
+    h('h1', null, '카메라와 마이크를 허락해 주세요'),
+    h('p', { class: 'sub' }, 'IF는 얼굴과 목소리로 편지를 남기는 앱이라, 허락해야 쓸 수 있어요. 영상은 이 휴대폰 안에만 저장돼요.'),
+    btn, hint, skip, inbox);
+  return { el };
+};
+
 /* 0.5 설정 */
 SCREENS.settings = () => {
   const sw = (id, label, desc, key) => {
@@ -1993,8 +2079,15 @@ SCREENS.prep = (arg) => {
   }
   function failSpeech(code) {
     if (code === 'network') { stoppedListening('인터넷이 연결되어 있어야 해요. 연결을 확인하고 “다시 듣기”를 눌러 주세요.'); return; } // 잠깐의 오류: 다시 해 볼 수 있다
+    if (code === 'silent-end' || code === 'audio-capture') { stoppedListening('잘 못 들었어요. “다시 듣기”를 누르고 바로 말씀해 주세요. 직접 써도 돼요.'); return; }
+    if (isDenied(code)) {
+      if (P.micAllowed) { stoppedListening(`${SR_OFF_HINT}${KEYBOARD_MIC_HINT} 직접 써도 돼요.`); return; }
+      stoppedListening('마이크 허락을 확인하고 있어요…');
+      askMicOnce().then((ok) => { P.micAllowed = ok; if (!P.dead) hint.textContent = ok ? '마이크를 쓸 수 있어요. “다시 듣기”를 눌러 주세요.' : `${micPermHelp()} 직접 써도 돼요.`; });
+      return;
+    }
     P.failed = true; P.listening = false;
-    hint.textContent = `${code === 'not-allowed' || code === 'service-not-allowed' ? '마이크를 쓸 수 없어요. ' : ''}${KEYBOARD_MIC_HINT} 직접 써도 돼요.`;
+    hint.textContent = `${KEYBOARD_MIC_HINT} 직접 써도 돼요.`;
   }
   function listen() {
     if (P.dead || P.failed) return;
@@ -2985,7 +3078,7 @@ SCREENS.record = () => {
       ...(IS_STANDALONE
         ? ['1. 크롬 앱을 열고 오른쪽 위 ⋮ → 설정 → 사이트 설정으로 가세요.']
         : ['1. 주소창 왼쪽 아이콘 → 권한을 누르세요. (안 보이면 ⋮ → 설정 → 사이트 설정)']),
-      `2. 카메라와 마이크에서 ${host}를 '허용'으로 바꿔 주세요.`,
+      `2. 카메라와 마이크에서 ${host}를 “허용”으로 바꿔 주세요.`,
       '3. 휴대폰 설정 → 애플리케이션(또는 앱) → Chrome → 권한에서 카메라·마이크가 허용인지도 봐 주세요.'];
     else steps = ['주소창의 자물쇠(또는 사이트 정보) 아이콘 → 사이트 권한에서 카메라·마이크를 허용으로 바꿔 주세요.', '설치한 앱이라면 창 위쪽 ⋮ 메뉴의 앱 정보 → 권한에서 바꿀 수 있어요.'];
     return [head, ...steps, again].join('\n') + overlayTip;
@@ -3234,7 +3327,7 @@ SCREENS.view = (letter) => {
 };
 
 /* 시작 */
-go(Settings.v.age ? 'home' : 'age');
+go(IS_STANDALONE && !permOk() ? 'perm' : (Settings.v.age ? 'home' : 'age'));
 </script>
 <script>
 /* PWA: 서비스 워커 등록, 설치 안내, 저장 공간 보호 (앱 코드와 별개) */
@@ -3303,9 +3396,30 @@ go(Settings.v.age ? 'home' : 'age');
       b.addEventListener('click', fn); return b;
     }
     if (deferred) {
+      var permPassed = false;
       bar.appendChild(mk('추가하기', function () {
+        // 설치 전에 카메라·마이크부터 허락받는다. 허락이 없으면 설치 창을 띄우지 않는다
+        if (!permPassed && window.IF_permOk && !window.IF_permOk()) {
+          msg.textContent = '허락 창이 뜨면 “허용”이 들어간 버튼을 눌러 주세요.';
+          window.IF_askCamMic().then(function (r) {
+            msg.style.whiteSpace = 'pre-line';
+            if (r !== 'denied') permPassed = true;
+            if (r === 'ok' || r === 'nodev') msg.textContent = '허락됐어요. 이제 “추가하기”를 한 번 더 눌러 주세요.';
+            else if (r === 'fail') msg.textContent = '카메라나 마이크를 켜지 못했어요. 다른 앱을 끄고 써 주세요. “추가하기”를 다시 누르면 설치돼요.';
+            else msg.textContent = '카메라와 마이크를 허락해야 설치할 수 있어요.\n' + window.IF_camMicHelp();
+          });
+          return;
+        }
         var d = deferred; deferred = null;
         d.prompt(); d.userChoice.then(function () { remove(); }, function () {});
+      }, true));
+    } else if (window.IF_permOk && !window.IF_permOk()) {
+      msg.textContent = '홈 화면에 추가하기 전에 카메라·마이크를 먼저 허락해 주세요.';
+      bar.appendChild(mk('허락하기', function () {
+        window.IF_askCamMic().then(function (r) {
+          msg.style.whiteSpace = 'pre-line';
+          msg.textContent = (r === 'ok' || r === 'nodev') ? '허락됐어요. 공유 버튼 → 홈 화면에 추가' : r === 'fail' ? '카메라나 마이크를 켜지 못했어요. 다른 앱을 끄고 써 주세요. 설치는 공유 버튼 → 홈 화면에 추가' : '카메라와 마이크를 허락해 주세요.\n' + window.IF_camMicHelp();
+        });
       }, true));
     }
     bar.appendChild(mk('닫기', dismiss, false));
