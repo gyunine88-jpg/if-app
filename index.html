@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#d6406f">
+<meta name="theme-color" content="#c4365f">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,7 +12,7 @@
 <title>IF 이프 - 마음을 남기는 영상편지</title>
 <style>
 :root {
-  --rose: #d6406f;
+  --rose: #c4365f;
   --rose-deep: #b4305a;
   --rose-soft: #fbe9ef;
   --cream: #f7f0e8;
@@ -21,7 +21,7 @@
   --soft: #76696f;
   --line: #eadfd7;
   --panel: #f8f2ec;
-  --sage: #5f8a68;
+  --sage: #4a7353;
   --radius: 18px;
   --font: Pretendard, "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Segoe UI", sans-serif;
 }
@@ -53,7 +53,7 @@ body.dark #app { background: #141015; box-shadow: none; }
 @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 button, input, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 3px solid rgba(214, 64, 111, 0.55); outline-offset: 2px; }
+:focus-visible { outline: 3px solid rgba(196, 54, 95, 0.55); outline-offset: 2px; }
 
 .page { padding: 20px 22px calc(40px + env(safe-area-inset-bottom)); min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 .top { display: flex; align-items: center; gap: 8px; margin-bottom: 22px; min-height: 44px; }
@@ -70,7 +70,7 @@ h1 { font-size: 25px; line-height: 1.4; margin: 0 0 8px; font-weight: 700; }
   width: 100%; padding: 14px; font-size: 17px; border: 1.5px solid var(--line); border-radius: 14px;
   background: #fff; resize: vertical; min-height: 54px;
 }
-.input:focus { border-color: var(--rose); outline: none; box-shadow: 0 0 0 3px rgba(214, 64, 111, 0.15); }
+.input:focus { border-color: var(--rose); outline: none; box-shadow: 0 0 0 3px rgba(196, 54, 95, 0.15); }
 .count { text-align: right; font-size: 12px; color: var(--soft); margin-top: 4px; }
 .err { color: #b3261e; font-size: 14px; margin: 8px 0 0; min-height: 20px; }
 
@@ -178,13 +178,14 @@ h1 { font-size: 25px; line-height: 1.4; margin: 0 0 8px; font-weight: 700; }
 .doclabel { display: inline-block; font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; color: #f27a9f; margin-bottom: 6px; }
 .docnote { color: rgba(255, 255, 255, 0.85); font-size: 15px; line-height: 1.45; margin-bottom: 6px; }
 .docnote[hidden] { display: none; }
-.draftbox { border: 2px solid var(--rose); border-radius: 16px; padding: 14px 16px; margin: 0 0 18px; background: rgba(214, 64, 111, 0.06); }
+.draftbox { border: 2px solid var(--rose); border-radius: 16px; padding: 14px 16px; margin: 0 0 18px; background: rgba(196, 54, 95, 0.06); }
 .draftbox .meta { color: var(--soft); margin: 2px 0 10px; }
 .draftlist { display: grid; gap: 10px; margin: 0 0 14px; }
 .draftlist .draftttl { font-weight: 700; }
 .draftlist .draftbox { margin: 0; }
 .draftbox .row2 { display: flex; gap: 8px; }
-.draftbox .row2 .btn { flex: 1; margin: 0; }
+.draftbox .row2 .btn { flex: 1; margin: 0; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+.draftbox .row2 .btn:first-child { flex: 1.6; }
 .docnote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 /* 줄 수: 촬영 화면 3줄, 큰 글씨·낮은 화면·말로 준비하기 2줄, 다시 보기(영상 위) 2줄, 큰 글씨 다시 보기 1줄 */
 html.big .docnote, .doccap.small .docnote { -webkit-line-clamp: 2; }
@@ -205,7 +206,7 @@ textarea.input { field-sizing: content; min-height: 3.2em; max-height: 50vh; ove
 .row3 { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
 .qbtn { min-height: 44px; padding: 0 16px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(0, 0, 0, 0.25); color: #fff; font-size: 14px; cursor: pointer; }
 .qbtn:disabled { opacity: 0.4; cursor: default; }
-.qbtn.primary { background: rgba(214, 64, 111, 0.92); border-color: transparent; font-weight: 700; justify-self: end; }
+.qbtn.primary { background: rgba(196, 54, 95, 0.96); border-color: transparent; font-weight: 700; justify-self: end; }
 .row3 .qbtn:first-child { justify-self: start; }
 .bigstart { min-height: 64px; font-size: 18px; }
 .textbtn { display: block; margin: 8px auto 0; background: none; border: 0; color: #d8ccd2; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 8px 12px; }
@@ -265,7 +266,7 @@ textarea.input { field-sizing: content; min-height: 3.2em; max-height: 50vh; ove
 .micbtn.on { background: var(--rose); color: #fff; }
 .mic-hint { font-size: 13px; color: var(--soft); margin: 0; flex: 1 1 200px; }
 .opt { display: block; width: 100%; text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; cursor: pointer; }
-.opt[aria-checked="true"] { border-color: var(--rose); background: #fff8fa; box-shadow: 0 0 0 2px rgba(214, 64, 111, 0.15); }
+.opt[aria-checked="true"] { border-color: var(--rose); background: #fff8fa; box-shadow: 0 0 0 2px rgba(196, 54, 95, 0.15); }
 .opt b { display: block; font-size: 17px; }
 .opt span { display: block; font-size: 14px; color: var(--soft); margin-top: 2px; }
 .optgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 10px; }
@@ -293,7 +294,7 @@ textarea.input { field-sizing: content; min-height: 3.2em; max-height: 50vh; ove
 /* 손 안 대고 넘기기 안내: 자막 위, 화면에만 보임. 부드럽게 깜빡임 */
 .handhint { text-align: center; font-size: 14.5px; color: #fff; background: rgba(20, 14, 18, 0.6); border-radius: 99px; padding: 7px 14px; margin: 0 auto 10px; width: fit-content; max-width: 100%; animation: hhblink 1.8s ease-in-out infinite; }
 @keyframes hhblink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-.finhint { text-align: center; font-size: 18px; font-weight: 700; color: #fff; background: rgba(214, 64, 111, 0.88); border-radius: 14px; padding: 10px 14px; margin: 0 0 10px; font-size: calc(18px * var(--z, 1)); }
+.finhint { text-align: center; font-size: 18px; font-weight: 700; color: #fff; background: rgba(196, 54, 95, 0.96); border-radius: 14px; padding: 10px 14px; margin: 0 0 10px; font-size: calc(18px * var(--z, 1)); }
 .prepbox { margin: 0 0 10px; }
 .prepbox textarea { background: rgba(255, 255, 255, 0.92); color: var(--ink); min-height: 76px; font-size: 16px; }
 .prepbox .micbtn { min-height: 44px; font-size: 14.5px; background: rgba(255, 255, 255, 0.92); }
@@ -1550,7 +1551,7 @@ SCREENS.home = () => {
   const el = h('div', { class: 'page' },
     header(),
     h('h1', null, '내가 남긴 영상편지'),
-    h('p', { class: 'sub' }, '소중한 사람마다 다른 이야기를 천천히 남겨 두세요.'),
+    h('p', { class: 'sub' }, '사람마다 따로, 하고 싶은 이야기를 남겨 두세요.'),
     draftBox,
     list,
     h('div', { class: 'grow' }),
@@ -1560,7 +1561,7 @@ SCREENS.home = () => {
       h('button', { type: 'button', onClick: () => go('how') }, '전달은 이렇게 이뤄져요'),
       h('button', { type: 'button', onClick: () => go('settings') }, '설정 (큰 글씨 등)')),
     promiseBlock(),
-    h('p', { class: 'credit' }, '편지는 이 기기의 브라우저 안에만 저장돼요.'));
+    h('p', { class: 'credit' }, '편지는 이 휴대폰의 인터넷 창(브라우저) 안에만 저장돼요.'));
 
   list.append(h('p', { class: 'sub' }, '편지함을 열고 있어요…'));
   dbListLetters().then((letters) => {
@@ -1569,7 +1570,7 @@ SCREENS.home = () => {
       list.append(h('div', { class: 'empty' },
         h('div', { html: ENVELOPE }),
         h('h2', null, '아직 남긴 편지가 없어요'),
-        h('p', null, '마음속 그 사람을 떠올려 보세요. 몇 분이면 충분해요. 전하지 못한 말이 있다면 여기에 천천히 남겨 두어도 좋아요.')));
+        h('p', null, '마음속 그 사람을 떠올려 보세요. 몇 분이면 돼요. 전하지 못한 말을 여기에 남겨 두셔도 좋아요.')));
       return;
     }
     list.append(h('div', { class: 'cards' }, letters.map((l) => {
