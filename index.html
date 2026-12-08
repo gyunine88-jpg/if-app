@@ -175,6 +175,14 @@ h1 { font-size: 25px; line-height: 1.4; margin: 0 0 8px; font-weight: 700; }
 .doclabel { display: inline-block; font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; color: #f27a9f; margin-bottom: 6px; }
 .docnote { color: rgba(255, 255, 255, 0.85); font-size: 15px; line-height: 1.45; margin-bottom: 6px; }
 .docnote[hidden] { display: none; }
+.docnote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* 줄 수: 촬영 화면 3줄, 큰 글씨·낮은 화면·말로 준비하기 2줄, 다시 보기(영상 위) 2줄, 큰 글씨 다시 보기 1줄 */
+html.big .docnote, .doccap.small .docnote { -webkit-line-clamp: 2; }
+.cam:has(.prepbox) .docnote { -webkit-line-clamp: 2; }
+html.big .doccap.small .docnote { -webkit-line-clamp: 1; }
+@media (max-height: 700px) { .docnote { -webkit-line-clamp: 2; } }
+textarea.input { field-sizing: content; min-height: 3.2em; max-height: 50vh; overflow-y: auto; }
+.prepbox textarea.input { max-height: 22vh; }
 .doctext { color: #fff; font-size: 21px; font-weight: 600; line-height: 1.55; min-height: 3.1em; }
 .doccap.small .doctext { font-size: 16.5px; min-height: 0; }
 .doccap.small { margin-bottom: 0; }
@@ -421,7 +429,7 @@ const promoSentence = () => `${PROMO.TARGET}이시면, 받는 분 한 분께 ‘
 const OVER_FREE_NOTE = '이분은 판매가 그대로예요';
 const FREE_APPLIED_NOTE = `이분께는 무료 혜택이 적용돼요(‘${freeFlower().label}’ 값만큼 무료)`;
 const MAX_RECIPIENTS = 5;
-const TIDY_MAX = 40; // 말로 준비한 메모 초안의 길이(글자)
+const TIDY_MAX = 80; // 말로 준비한 메모 초안의 길이(글자)
 const AGES = [
   { id: 'u40', label: '40대 이하', big: false },
   { id: '50', label: '50대', big: true },
@@ -790,7 +798,7 @@ const followFor = (p) => (p.cam ? p.alt : p.follow);
 const withMemo = (memo, intro, ask, plain) => (memo
   ? { q: `${intro} ${ask}`, note: memo, ask }
   : { q: plain, ask: plain });
-// 짧은 메모(끝의 문장부호를 뗀 뒤 15자 이하)는 "그 ○○ 이야기"로 받는다. 메모가 호칭으로 시작하면 "그"를 뺀다.
+// 질문에 넣는 메모(30자로 줄인 것)가 끝의 문장부호를 뗀 뒤 15자 이하이면 "그 ○○ 이야기"로 받는다. 메모가 호칭으로 시작하면 "그"를 뺀다.
 const storyAsk = (memo) => {
   const core = memo.replace(/[\s.,!?~…ㅋㅎㅠㅜ]+$/u, '');
   if (!core || Array.from(core).length > 15) return '그 이야기를 조금 더 들려주세요.';
@@ -910,14 +918,25 @@ let state = freshState();
 function freshState() {
   return { name: '', rel: 'friend', memo: ['', '', ''], selected: [], custom: [], seq: 0, sig: '', dirty: false, prepRaw: {}, prep: {} };
 }
+// 긴 메모를 질문 문장에 넣을 때는 앞부분만 쓴다 (단어 경계에서 자르고 말줄임)
+const MEMO_Q_MAX = 30;
+const shortMemo = (x, max) => {
+  const c = Array.from(x);
+  if (c.length <= max) return x;
+  const cut = c.slice(0, max).join('');
+  const sp = cut.lastIndexOf(' ');
+  return `${(sp > max * 0.5 ? cut.slice(0, sp) : cut).replace(/[\s.,!?~]+$/, '')}…`;
+};
 const whoName = () => clean(state.name) || RELS[state.rel].defaultName;
 
 // 기본 질문 + 추가 질문 + 직접 쓴 질문
 function buildPool() {
   const n = whoName();
   // 메모 안의 큰따옴표는 작은따옴표로 (바깥 큰따옴표와 겹치지 않게)
-  const memos = state.memo.map((x) => clean(x).replace(/["“”]/g, "'"));
-  const list = RELS[state.rel].pool(n, memos);
+  const full = state.memo.map((x) => clean(x).replace(/["“”]/g, "'"));
+  const list = RELS[state.rel].pool(n, full.map((x) => shortMemo(x, MEMO_Q_MAX)));
+  // 질문 문장에는 앞부분만, 촬영 중 메모 자막에는 쓴 내용 전체를 쓴다
+  for (const p of list) if (p.memo != null && p.note && full[p.memo]) p.note = full[p.memo];
   for (const c of state.custom) list.push({ id: c.id, memo: null, custom: true, q: c.text, follow: '그 이야기를 조금만 더 들려주세요.' });
   return list.map((p) => ({ ...p, follow: followFor(p) }));
 }
@@ -1234,11 +1253,12 @@ const letterSummary = (l) => (l.version === 2
 const markerAsk = (m) => (m.ask != null ? m.ask : (m.text || ''));
 const markerNote = (m) => m.note || '';
 
-// 자막 위쪽의 메모 인용 한 줄: 40자가 넘으면 말줄임
+// 자막 위쪽의 메모 인용: 길면 160자까지 보이고 말줄임 (화면에서는 최대 4줄)
+const NOTE_MAX = 160;
 const noteLine = (note) => {
   if (!note) return '';
   const chars = Array.from(note);
-  return `메모 · ${chars.length > 40 ? chars.slice(0, 40).join('') + '…' : note}`;
+  return `메모 · ${chars.length > NOTE_MAX ? chars.slice(0, NOTE_MAX).join('') + '…' : note}`;
 };
 
 // 자막이 바뀔 때 400ms 동안 사라졌다가 나타난다 (움직임 줄이기 설정이면 바로 바꾼다)
@@ -1453,20 +1473,20 @@ SCREENS.who = () => {
   return { el, focus: () => { if (!state.name) { input.focus(); return true; } return false; } };
 };
 
-/* 3. 짧은 메모 */
+/* 3. 메모 (길게 써도 됨) */
 SCREENS.memo = () => {
   const R = RELS[state.rel];
   const n = whoName();
   const fields = R.memo.map((label, i) => {
-    const ta = h('textarea', { class: 'input', rows: '2', maxlength: '60', id: `memo${i}`, placeholder: `예: ${R.ex[i]}` });
+    const ta = h('textarea', { class: 'input', rows: '3', maxlength: '1000', id: `memo${i}`, placeholder: `예: ${R.ex[i]}` });
     ta.value = state.memo[i];
     ta.addEventListener('input', () => { state.memo[i] = ta.value; });
     return h('div', null, h('label', { class: 'label', for: `memo${i}` }, label), ta, micField(ta, { label: `메모 ${i + 1}` }));
   });
   const el = h('div', { class: 'page' },
     header(() => go('who')),
-    h('h1', null, `${n}에 대해 짧게 알려 주세요`),
-    h('p', { class: 'sub' }, '한두 단어도 괜찮아요. 비워 두어도 돼요. 적어 주신 말은 질문 속에 자연스럽게 들어가요.'),
+    h('h1', null, `${n}에 대해 알려 주세요`),
+    h('p', { class: 'sub' }, '한두 단어도, 길게 쓰셔도 괜찮아요. 비워 두어도 돼요. 길게 쓰시면 질문에는 앞부분만 넣고, 촬영할 때 쓰신 메모를 화면에 띄워 드려요.'),
     fields,
     h('div', { class: 'grow' }),
     h('div', { class: 'btns' },
@@ -1493,7 +1513,7 @@ SCREENS.questions = () => {
   const counter = h('p', { class: 'counter', 'aria-live': 'polite' });
   const warnEl = h('div');
   const startBtn = h('button', { class: 'btn', type: 'button', onClick: start }, '촬영 시작하기');
-  const addInput = h('input', { class: 'input', type: 'text', maxlength: '80', placeholder: `예: ${josa(n, '이랑', '랑')} 다시 가고 싶은 곳이 있다면요?`, 'aria-label': '직접 쓰는 질문', 'aria-describedby': 'addhelp' });
+  const addInput = h('input', { class: 'input', type: 'text', maxlength: '200', placeholder: `예: ${josa(n, '이랑', '랑')} 다시 가고 싶은 곳이 있다면요?`, 'aria-label': '직접 쓰는 질문', 'aria-describedby': 'addhelp' });
 
   function toggle(id) {
     const on = state.selected.includes(id);
@@ -1692,7 +1712,7 @@ SCREENS.prep = (arg) => {
   const dots = h('div', { class: 'dots', role: 'img' });
   const cap = docCaption();
   cap.el.setAttribute('tabindex', '-1');
-  const ta = h('textarea', { class: 'input', rows: '3', maxlength: '300', 'aria-label': '말씀하신 내용 (직접 고칠 수 있어요)', placeholder: '말씀하시면 여기에 적혀요' });
+  const ta = h('textarea', { class: 'input', rows: '3', maxlength: '2000', 'aria-label': '말씀하신 내용 (직접 고칠 수 있어요)', placeholder: '말씀하시면 여기에 적혀요' });
   const hint = h('p', { class: 'mic-hint', 'aria-live': 'polite' });
   const handHint = h('div', { class: 'handhint', 'aria-hidden': 'true' }, '다음으로 넘어갈게요 · 계속 말씀하시면 그대로 있어요');
   handHint.hidden = true;
@@ -1833,7 +1853,7 @@ SCREENS.tidy = () => {
       const ok = state.prep[id] !== undefined;
       const card = h('div', { class: 'tidycard' + (ok ? ' done' : '') }, h('p', { class: 'tq' }, it.ask || it.q));
       if (editing.has(id)) {
-        const ta = h('textarea', { class: 'input', rows: '2', maxlength: '80', 'aria-label': '메모 고치기' });
+        const ta = h('textarea', { class: 'input', rows: '3', maxlength: '1000', 'aria-label': '메모 고치기' });
         ta.value = draft[id];
         ta.addEventListener('input', () => { draft[id] = ta.value; });
         card.append(ta, micField(ta, { label: '메모' }),
@@ -2909,6 +2929,21 @@ go(Settings.v.age ? 'home' : 'age');
 (function () {
   var isStandalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   var secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+
+  // 긴 글을 쓰면 글상자가 내용만큼 늘어난다 (field-sizing을 모르는 브라우저용)
+  if (!(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'))) {
+    var grow = function (t) {
+      var cap = parseFloat(getComputedStyle(t).maxHeight) || window.innerHeight * 0.5;
+      t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, cap) + 'px';
+    };
+    var growAll = function () { document.querySelectorAll('textarea').forEach(grow); };
+    document.addEventListener('input', function (e) { if (e.target && e.target.tagName === 'TEXTAREA') grow(e.target); });
+    document.addEventListener('focusin', function (e) { if (e.target && e.target.tagName === 'TEXTAREA') grow(e.target); });
+    // 화면이 바뀌어 미리 채워진 글상자가 새로 그려지면 높이를 한 번 맞춘다
+    var pend = false;
+    new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; growAll(); }); })
+      .observe(document.body, { childList: true, subtree: true });
+  }
 
   if ('serviceWorker' in navigator && secure) {
     window.addEventListener('load', function () {
