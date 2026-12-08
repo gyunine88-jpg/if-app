@@ -569,6 +569,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const UA = navigator.userAgent || '';
 const IS_IOS = /iphone|ipad|ipod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
 const IS_STANDALONE = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+const IS_APP = !!window.IF_IS_APP; // 안드로이드 앱(Capacitor) 안에서만 true
 const SpeechIn = {
   supported: !!SR && !(IS_IOS && IS_STANDALONE), broken: false, active: null,
   quick: 0, // 결과 없이 바로 끝난 횟수 (1~2번 이어지면 실패로 본다)
@@ -645,7 +646,8 @@ function micPermHelp(what = '마이크') {
   const android = /Android/.test(UA);
   const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(UA);
   let steps;
-  if (inApp) steps = [`메신저 안의 브라우저라 ${what}가 막힐 수 있어요. 오른쪽 위 메뉴에서 “다른 브라우저로 열기”를 눌러 주세요.`];
+  if (IS_APP) steps = [`휴대폰 설정 → 애플리케이션 → IF 이프 → 권한 → ${what === '마이크' ? '마이크' : '카메라, 마이크 각각'} → “앱 사용 중에만 허용”`, '허락 창이 안 눌리면 화면 위에 떠 있는 녹화 버튼·말풍선 같은 것을 끄고 해 주세요.'];
+  else if (inApp) steps = [`메신저 안의 브라우저라 ${what}가 막힐 수 있어요. 오른쪽 위 메뉴에서 “다른 브라우저로 열기”를 눌러 주세요.`];
   else if (IS_IOS) steps = [`아이폰 설정 → 앱 → Safari(또는 Chrome) → ${what}를 “허용”으로 바꿔 주세요.`];
   else if (android) steps = [
     IS_STANDALONE ? '1. 크롬 앱 → 오른쪽 위 ⋮ → 설정 → 사이트 설정으로 가세요.' : '1. 주소창 왼쪽 아이콘 → 권한을 누르세요.',
@@ -1907,8 +1909,10 @@ SCREENS.perm = () => {
     if (r === 'ok' || r === 'nodev') { next(); return; }
     btn.textContent = '다시 확인하기';
     skip.hidden = r === 'denied'; // 거절이면 막고, 기기 문제(카메라 없음·다른 앱이 사용 중)면 넘어갈 수 있게 한다
+    if (setBtn) setBtn.hidden = r !== 'denied';
     hint.textContent = r === 'denied' ? micPermHelp('카메라와 마이크') : '카메라나 마이크를 켜지 못했어요. 통화·녹화 중인 다른 앱을 끄고 다시 눌러 주세요.';
   } }, '카메라·마이크 허락하기');
+  const setBtn = IS_APP ? h('button', { class: 'btn ghost', type: 'button', hidden: true, onClick: () => window.IF_openSettings() }, '설정으로 이동') : null;
   const skip = h('button', { class: 'linkbtn', type: 'button', hidden: true, onClick: next }, '일단 계속하기');
   const inbox = h('button', { class: 'linkbtn', type: 'button', hidden: true, onClick: next }, '편지함만 보기 (촬영은 허락한 뒤에 돼요)');
   // 이미 남긴 편지가 있는 사람은 막지 않는다(저장한 영상을 꺼내 갈 수 있어야 한다)
@@ -1921,7 +1925,7 @@ SCREENS.perm = () => {
     header(),
     h('h1', null, '카메라와 마이크를 허락해 주세요'),
     h('p', { class: 'sub' }, 'IF는 얼굴과 목소리로 편지를 남기는 앱이라, 허락해야 쓸 수 있어요. 영상은 이 휴대폰 안에만 저장돼요.'),
-    btn, hint, skip, inbox);
+    btn, hint, setBtn, skip, inbox);
   return { el };
 };
 
@@ -3013,12 +3017,13 @@ SCREENS.record = () => {
   }
 
   // 카메라
-  function showError(msg) {
+  function showError(msg, settings) {
     R.camError = true;
     overlay.hidden = false;
     overlay.replaceChildren(
       h('p', { role: 'alert', style: 'white-space:pre-line' }, msg),
       h('button', { class: 'btn', type: 'button', onClick: initCamera }, '다시 시도'),
+      settings && IS_APP ? h('button', { class: 'btn ghost', type: 'button', onClick: () => window.IF_openSettings() }, '설정으로 이동') : null,
       h('button', { class: 'btn ghost', type: 'button', onClick: () => { state.dirty = false; go('questions'); } }, '돌아가기'));
   }
   async function initCamera() {
@@ -3050,8 +3055,8 @@ SCREENS.record = () => {
     } catch (e) {
       if (R.dead) return;
       const name = e && e.name;
-      if (name === 'NotAllowedError') showError(permHelp());
-      else if (name === 'SecurityError') showError(location.protocol === 'https:' ? permHelp() : '보안 연결이 아니라 카메라를 쓸 수 없어요. 주소가 https:// 로 시작하는지 확인해 주세요.');
+      if (name === 'NotAllowedError') showError(permHelp(), true);
+      else if (name === 'SecurityError') showError(location.protocol === 'https:' ? permHelp() :'보안 연결이 아니라 카메라를 쓸 수 없어요. 주소가 https:// 로 시작하는지 확인해 주세요.');
       else if (name === 'NotFoundError' || name === 'OverconstrainedError') showError('카메라나 마이크를 찾을 수 없어요. 기기에 연결되어 있는지 확인해 주세요.');
       else if (name === 'NotReadableError') showError('다른 앱이 카메라나 마이크를 쓰고 있는 것 같아요. 그 앱을 닫고 다시 시도해 주세요.');
       else showError('카메라를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
@@ -3065,10 +3070,11 @@ SCREENS.record = () => {
     const android = /Android/.test(ua);
     const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua);
     const head = '카메라와 마이크를 쓸 수 있도록 허락해 주세요.';
-    const again = IS_STANDALONE ? '다 바꾼 뒤 이 앱을 닫았다 다시 열고 \'다시 시도\'를 눌러 주세요.' : '다 바꾼 뒤 페이지를 새로 고치고 \'다시 시도\'를 눌러 주세요.';
+    const again = IS_APP ? '다 바꾼 뒤 이 앱으로 돌아와 \'다시 시도\'를 눌러 주세요.' : IS_STANDALONE ?'다 바꾼 뒤 이 앱을 닫았다 다시 열고 \'다시 시도\'를 눌러 주세요.' : '다 바꾼 뒤 페이지를 새로 고치고 \'다시 시도\'를 눌러 주세요.';
     const overlayTip = android ? '\n허락 창이 안 눌리면 화면 위에 떠 있는 녹화 버튼·말풍선 같은 것을 끄고 해 주세요.' : '';
     let steps;
-    if (inApp) steps = ['이 화면은 메신저 안의 브라우저라 카메라가 막힐 수 있어요.', `오른쪽 위 메뉴에서 '다른 브라우저로 열기'(크롬이나 사파리)를 눌러 주세요.`];
+    if (IS_APP) steps = ['휴대폰 설정 → 애플리케이션 → IF 이프 → 권한 → 카메라, 마이크 각각 → “앱 사용 중에만 허용”'];
+    else if (inApp) steps = ['이 화면은 메신저 안의 브라우저라 카메라가 막힐 수 있어요.', `오른쪽 위 메뉴에서 '다른 브라우저로 열기'(크롬이나 사파리)를 눌러 주세요.`];
     else if (ios && /CriOS/.test(ua)) steps = ['아이폰 설정 → 앱 → Chrome → 카메라·마이크를 켜 주세요.'];
     else if (ios) steps = IS_STANDALONE
       ? ['아이폰 설정 → 앱 → Safari → 카메라·마이크를 \'허용\'으로 바꿔 주세요.', '(설정 → Safari 안에 있는 기기도 있어요.)']
@@ -3326,7 +3332,7 @@ SCREENS.view = (letter) => {
 };
 
 /* 시작 */
-go(IS_STANDALONE && !permOk() ? 'perm' : (Settings.v.age ? 'home' : 'age'));
+go((IS_STANDALONE || IS_APP) && !permOk() ? 'perm' : (Settings.v.age ? 'home' : 'age'));
 </script>
 <script>
 /* PWA: 서비스 워커 등록, 설치 안내, 저장 공간 보호 (앱 코드와 별개) */
@@ -3348,6 +3354,8 @@ go(IS_STANDALONE && !permOk() ? 'perm' : (Settings.v.age ? 'home' : 'age'));
     new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; growAll(); }); })
       .observe(document.body, { childList: true, subtree: true });
   }
+
+  if (window.IF_IS_APP) return; // 안드로이드 앱: 서비스 워커도 설치 안내도 필요 없다
 
   if ('serviceWorker' in navigator && secure) {
     window.addEventListener('load', function () {
