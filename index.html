@@ -649,7 +649,7 @@ function micPermHelp(what = '마이크') {
   else if (IS_IOS) steps = [`아이폰 설정 → 앱 → Safari(또는 Chrome) → ${what}를 “허용”으로 바꿔 주세요.`];
   else if (android) steps = [
     IS_STANDALONE ? '1. 크롬 앱 → 오른쪽 위 ⋮ → 설정 → 사이트 설정으로 가세요.' : '1. 주소창 왼쪽 아이콘 → 권한을 누르세요.',
-    `2. ${what}에서 ${location.hostname || '이 사이트'}를 “허용”으로 바꿔 주세요.`,
+    `2. ${what}를 “허용”으로 바꿔 주세요. 크롬 설정 → 사이트 설정 → ${what === '마이크' ? '마이크' : '카메라, 마이크 각각'} → “허용되지 않음”에 이 사이트(github.io로 끝나는 주소)가 있으면 눌러서 “허용”으로 바꿔 주세요(“자동으로 차단됨”도 같아요).`,
     `3. 휴대폰 설정 → 애플리케이션 → Chrome → 권한에서 ${what}가 허용인지도 봐 주세요.`,
     '4. 허락 창이 안 눌리면 화면 위에 떠 있는 녹화 버튼·말풍선 같은 것을 끄고 해 주세요.'];
   else steps = [`주소창의 자물쇠 아이콘 → 사이트 권한에서 ${what}를 허용으로 바꿔 주세요.`];
@@ -3064,7 +3064,6 @@ SCREENS.record = () => {
     const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
     const android = /Android/.test(ua);
     const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua);
-    const host = location.hostname || '이 사이트';
     const head = '카메라와 마이크를 쓸 수 있도록 허락해 주세요.';
     const again = IS_STANDALONE ? '다 바꾼 뒤 이 앱을 닫았다 다시 열고 \'다시 시도\'를 눌러 주세요.' : '다 바꾼 뒤 페이지를 새로 고치고 \'다시 시도\'를 눌러 주세요.';
     const overlayTip = android ? '\n허락 창이 안 눌리면 화면 위에 떠 있는 녹화 버튼·말풍선 같은 것을 끄고 해 주세요.' : '';
@@ -3078,7 +3077,7 @@ SCREENS.record = () => {
       ...(IS_STANDALONE
         ? ['1. 크롬 앱을 열고 오른쪽 위 ⋮ → 설정 → 사이트 설정으로 가세요.']
         : ['1. 주소창 왼쪽 아이콘 → 권한을 누르세요. (안 보이면 ⋮ → 설정 → 사이트 설정)']),
-      `2. 카메라와 마이크에서 ${host}를 “허용”으로 바꿔 주세요.`,
+      '2. 카메라와 마이크를 “허용”으로 바꿔 주세요. 사이트 설정 → 카메라(마이크) → “허용되지 않음”에 이 사이트(github.io로 끝나는 주소)가 있으면 눌러서 “허용”으로 바꿔 주세요.',
       '3. 휴대폰 설정 → 애플리케이션(또는 앱) → Chrome → 권한에서 카메라·마이크가 허용인지도 봐 주세요.'];
     else steps = ['주소창의 자물쇠(또는 사이트 정보) 아이콘 → 사이트 권한에서 카메라·마이크를 허용으로 바꿔 주세요.', '설치한 앱이라면 창 위쪽 ⋮ 메뉴의 앱 정보 → 권한에서 바꿀 수 있어요.'];
     return [head, ...steps, again].join('\n') + overlayTip;

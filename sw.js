@@ -1,5 +1,5 @@
 /* IF 이프 서비스 워커. 앱 파일만 캐시한다. 영상은 IndexedDB에 있어 관계없다. */
-const CACHE = 'if-v15';
+const CACHE = 'if-v16';
 const SHELL = [
   './',
   './index.html',
