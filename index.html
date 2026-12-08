@@ -2752,7 +2752,7 @@ SCREENS.record = () => {
     R.camError = true;
     overlay.hidden = false;
     overlay.replaceChildren(
-      h('p', { role: 'alert' }, msg),
+      h('p', { role: 'alert', style: 'white-space:pre-line' }, msg),
       h('button', { class: 'btn', type: 'button', onClick: initCamera }, '다시 시도'),
       h('button', { class: 'btn ghost', type: 'button', onClick: () => { state.dirty = false; go('questions'); } }, '돌아가기'));
   }
@@ -2785,11 +2785,38 @@ SCREENS.record = () => {
     } catch (e) {
       if (R.dead) return;
       const name = e && e.name;
-      if (name === 'NotAllowedError' || name === 'SecurityError') showError('카메라와 마이크를 쓸 수 있도록 허락해 주세요. 주소창 옆 자물쇠 아이콘에서 권한을 바꿀 수 있어요.');
+      if (name === 'NotAllowedError') showError(permHelp());
+      else if (name === 'SecurityError') showError(location.protocol === 'https:' ? permHelp() : '보안 연결이 아니라 카메라를 쓸 수 없어요. 주소가 https:// 로 시작하는지 확인해 주세요.');
       else if (name === 'NotFoundError' || name === 'OverconstrainedError') showError('카메라나 마이크를 찾을 수 없어요. 기기에 연결되어 있는지 확인해 주세요.');
       else if (name === 'NotReadableError') showError('다른 앱이 카메라나 마이크를 쓰고 있는 것 같아요. 그 앱을 닫고 다시 시도해 주세요.');
       else showError('카메라를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
     }
+  }
+
+  // 권한이 막혔을 때 안내: 기기·브라우저·홈 화면 앱마다 길이 달라서 나눠 말한다(줄마다 한 단계)
+  function permHelp() {
+    const ua = navigator.userAgent || '';
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const android = /Android/.test(ua);
+    const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua);
+    const host = location.hostname || '이 사이트';
+    const head = '카메라와 마이크를 쓸 수 있도록 허락해 주세요.';
+    const again = IS_STANDALONE ? '다 바꾼 뒤 이 앱을 닫았다 다시 열고 \'다시 시도\'를 눌러 주세요.' : '다 바꾼 뒤 페이지를 새로 고치고 \'다시 시도\'를 눌러 주세요.';
+    const overlayTip = android ? '\n허락 창이 안 눌리면 화면 위에 떠 있는 녹화 버튼·말풍선 같은 것을 끄고 해 주세요.' : '';
+    let steps;
+    if (inApp) steps = ['이 화면은 메신저 안의 브라우저라 카메라가 막힐 수 있어요.', `오른쪽 위 메뉴에서 '다른 브라우저로 열기'(크롬이나 사파리)를 눌러 주세요.`];
+    else if (ios && /CriOS/.test(ua)) steps = ['아이폰 설정 → 앱 → Chrome → 카메라·마이크를 켜 주세요.'];
+    else if (ios) steps = IS_STANDALONE
+      ? ['아이폰 설정 → 앱 → Safari → 카메라·마이크를 \'허용\'으로 바꿔 주세요.', '(설정 → Safari 안에 있는 기기도 있어요.)']
+      : ['주소창 왼쪽 \'가가\'(aA) → 웹 사이트 설정 → 카메라·마이크를 \'허용\'으로 바꿔 주세요.', '안 되면 아이폰 설정 → 앱 → Safari → 카메라·마이크를 \'허용\'으로 바꿔 주세요.'];
+    else if (android) steps = [
+      ...(IS_STANDALONE
+        ? ['1. 크롬 앱을 열고 오른쪽 위 ⋮ → 설정 → 사이트 설정으로 가세요.']
+        : ['1. 주소창 왼쪽 아이콘 → 권한을 누르세요. (안 보이면 ⋮ → 설정 → 사이트 설정)']),
+      `2. 카메라와 마이크에서 ${host}를 '허용'으로 바꿔 주세요.`,
+      '3. 휴대폰 설정 → 애플리케이션(또는 앱) → Chrome → 권한에서 카메라·마이크가 허용인지도 봐 주세요.'];
+    else steps = ['주소창의 자물쇠(또는 사이트 정보) 아이콘 → 사이트 권한에서 카메라·마이크를 허용으로 바꿔 주세요.', '설치한 앱이라면 창 위쪽 ⋮ 메뉴의 앱 정보 → 권한에서 바꿀 수 있어요.'];
+    return [head, ...steps, again].join('\n') + overlayTip;
   }
 
   // 손 안 대고 다음으로: 녹화에 쓰는 같은 마이크 스트림의 오디오 트랙에 AnalyserNode만 붙인다(새 getUserMedia 없음, 소리는 내보내지 않음)
