@@ -175,6 +175,10 @@ h1 { font-size: 25px; line-height: 1.4; margin: 0 0 8px; font-weight: 700; }
 .doclabel { display: inline-block; font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; color: #f27a9f; margin-bottom: 6px; }
 .docnote { color: rgba(255, 255, 255, 0.85); font-size: 15px; line-height: 1.45; margin-bottom: 6px; }
 .docnote[hidden] { display: none; }
+.draftbox { border: 2px solid var(--rose); border-radius: 16px; padding: 14px 16px; margin: 0 0 18px; background: rgba(214, 64, 111, 0.06); }
+.draftbox .meta { color: var(--soft); margin: 2px 0 10px; }
+.draftbox .row2 { display: flex; gap: 8px; }
+.draftbox .row2 .btn { flex: 1; margin: 0; }
 .docnote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 /* 줄 수: 촬영 화면 3줄, 큰 글씨·낮은 화면·말로 준비하기 2줄, 다시 보기(영상 위) 2줄, 큰 글씨 다시 보기 1줄 */
 html.big .docnote, .doccap.small .docnote { -webkit-line-clamp: 2; }
@@ -916,8 +920,69 @@ const MAX_Q = 5;
    ============================================================ */
 let state = freshState();
 function freshState() {
-  return { name: '', rel: 'friend', memo: ['', '', ''], selected: [], custom: [], seq: 0, sig: '', dirty: false, prepRaw: {}, prep: {} };
+  return { name: '', rel: 'friend', memo: ['', '', ''], selected: [], custom: [], seq: 0, sig: '', dirty: false, prepRaw: {}, prep: {}, prepEdit: {}, addText: '' };
 }
+/* 쓰다 만 편지 자동 저장: 글을 쓰고 3초 뒤, 화면이 바뀔 때, 앱이 가려질 때 이 휴대폰에 저장한다.
+   앱이 꺼져도 다음에 열면 이어서 쓸 수 있다. (영상은 여기 저장하지 않는다) */
+const DRAFT_KEY = 'if-draft-v1';
+const DRAFT_SCREENS = { who: 'who', memo: 'memo', questions: 'questions', prep: 'questions', tidy: 'tidy' };
+let curScreen = '';
+const Draft = {
+  timer: null,
+  extra: null, // 지금 화면이 아직 state에 넣지 않은 글(말로 준비하기의 받아쓰기 칸)을 저장본에 더한다
+  lastSnap: '',
+  hasContent(st) {
+    const nm = clean(st.name);
+    const isDefaultName = REL_KEYS.some((r) => RELS[r].defaultName && RELS[r].defaultName === nm);
+    return !!((nm && !isDefaultName) || st.memo.some((m) => clean(m)) || st.custom.length
+      || Object.values(st.prepRaw || {}).some((x) => clean(x)) || Object.values(st.prep || {}).some((x) => clean(x))
+      || Object.values(st.prepEdit || {}).some((x) => clean(x)) || clean(st.addText));
+  },
+  save() {
+    clearTimeout(this.timer); this.timer = null;
+    if (!DRAFT_SCREENS[curScreen]) return;
+    const { dirty, ...rest } = state;
+    const snap = JSON.parse(JSON.stringify(rest));
+    if (this.extra) { try { this.extra(snap); } catch (e) { /* 무시 */ } }
+    // 아직 state에 들어가지 않은 글(extra)까지 더한 저장본으로 '내용 있음'을 판단한다
+    if (!this.hasContent(snap)) { if (this.lastSnap !== 'EMPTY') { this.lastSnap = 'EMPTY'; try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* 무시 */ } } return; }
+    const body = JSON.stringify(snap);
+    if (body === this.lastSnap) return;
+    this.lastSnap = body;
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ state: snap, screen: DRAFT_SCREENS[curScreen], at: Date.now() })); } catch (e) { /* 저장 공간 없음: 이번엔 넘어가요 */ }
+  },
+  soon() { clearTimeout(this.timer); this.timer = setTimeout(() => this.save(), 3000); },
+  load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+      if (!d || !d.state || typeof d.state !== 'object') return null;
+      const st = Object.assign(freshState(), d.state, { dirty: false });
+      if (!RELS[st.rel]) st.rel = 'friend';
+      st.name = typeof st.name === 'string' ? st.name : '';
+      st.memo = [0, 1, 2].map((i) => (Array.isArray(d.state.memo) && typeof d.state.memo[i] === 'string' ? d.state.memo[i] : ''));
+      st.custom = Array.isArray(st.custom) ? st.custom.filter((c) => c && typeof c.id === 'string' && typeof c.text === 'string') : [];
+      const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+      st.prepRaw = obj(st.prepRaw); st.prep = obj(st.prep);
+      st.prepEdit = obj(st.prepEdit);
+      st.addText = typeof st.addText === 'string' ? st.addText : '';
+      const maxC = Math.max(0, ...st.custom.map((c) => parseInt(c.id.slice(1), 10) || 0));
+      st.seq = Number.isFinite(st.seq) ? Math.max(st.seq, maxC) : maxC;
+      st.selected = Array.isArray(st.selected) ? st.selected.filter((x) => typeof x === 'string') : [];
+      d.state = st;
+      d.screen = ['who', 'memo', 'questions', 'tidy'].includes(d.screen) ? d.screen : 'memo';
+      return d;
+    } catch (e) { return null; }
+  },
+  clear() { clearTimeout(this.timer); this.timer = null; this.lastSnap = ''; try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* 무시 */ } },
+};
+// 어느 글상자든 쓰면 3초 뒤 저장 (state는 각 화면의 input 처리에서 먼저 바뀐다)
+document.addEventListener('input', () => { if (DRAFT_SCREENS[curScreen]) Draft.soon(); });
+// 다른 앱으로 넘어가거나 화면이 꺼지면 바로 저장 (튕기기 직전에 지키기)
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') Draft.save(); });
+window.addEventListener('pagehide', () => Draft.save());
+// 말로 입력처럼 input 이벤트 없이 글이 바뀌는 칸도 있어서, 쓰는 화면에서는 3초마다 한 번 더 확인한다 (바뀐 게 없으면 저장하지 않음)
+setInterval(() => { if (DRAFT_SCREENS[curScreen] && document.visibilityState === 'visible') Draft.save(); }, 3000);
+
 // 긴 메모를 질문 문장에 넣을 때는 앞부분만 쓴다 (단어 경계에서 자르고 말줄임)
 const MEMO_Q_MAX = 30;
 const shortMemo = (x, max) => {
@@ -1145,6 +1210,9 @@ function stopSpeak() {
    ============================================================ */
 let destroyCurrent = null;
 function go(name, arg) {
+  if (DRAFT_SCREENS[curScreen]) Draft.save();
+  Draft.extra = null;
+  curScreen = name;
   if (destroyCurrent) { try { destroyCurrent(); } catch (e) { console.error(e); } destroyCurrent = null; }
   SpeechIn.stopAll(); // 화면이 바뀌면 말로 입력은 멈춘다
   document.body.classList.toggle('dark', name === 'record' || name === 'prep');
@@ -1374,11 +1442,39 @@ const SCREENS = {};
 /* 1. 편지함 */
 SCREENS.home = () => {
   const list = h('div', { 'aria-live': 'polite' });
-  const newBtn = h('button', { class: 'btn', type: 'button', onClick: () => { state = freshState(); go('who'); } }, '+ 새 영상편지');
+  const draft = Draft.load();
+  const newBtn = h('button', { class: 'btn', type: 'button', onClick: async () => {
+    if (Draft.load()) {
+      const ok = await confirmBox({ title: '쓰다 만 편지가 있어요', message: '새로 시작하면 쓰다 만 내용이 지워져요. 새로 시작할까요?', ok: '지우고 새로 시작', cancel: '돌아가기', danger: true });
+      if (!ok) return;
+      Draft.clear();
+    }
+    state = freshState(); go('who');
+  } }, '+ 새 영상편지');
+  let draftBox = null;
+  if (draft) {
+    const who = clean(draft.state.name) || RELS[draft.state.rel].defaultName;
+    draftBox = h('div', { class: 'draftbox', role: 'status' },
+      h('div', { class: 'who' }, '쓰다 만 편지가 있어요'),
+      h('div', { class: 'meta' }, `${who ? `${toWho(who)} · ` : `${RELS[draft.state.rel].label}에게 · `}${fmtDate(draft.at)} ${pad2(new Date(draft.at).getHours())}:${pad2(new Date(draft.at).getMinutes())} 자동 저장`),
+      h('div', { class: 'row2' },
+        h('button', { class: 'btn', type: 'button', onClick: () => {
+          state = draft.state;
+          const ids = new Set(buildPool().map((p) => p.id));
+          state.selected = state.selected.filter((x) => ids.has(x)).slice(0, MAX_Q);
+          go(draft.screen);
+        } }, '이어서 쓰기'),
+        h('button', { class: 'btn ghost', type: 'button', onClick: async () => {
+          const ok = await confirmBox({ title: '쓰다 만 편지를 지울까요?', message: '지우면 되돌릴 수 없어요.', ok: '지우기', cancel: '돌아가기', danger: true });
+          if (!ok) return;
+          Draft.clear(); go('home');
+        } }, '지우기')));
+  }
   const el = h('div', { class: 'page' },
     header(),
     h('h1', null, '내가 남긴 영상편지'),
     h('p', { class: 'sub' }, '소중한 사람마다 다른 이야기를 천천히 남겨 두세요.'),
+    draftBox,
     list,
     h('div', { class: 'grow' }),
     newBtn,
@@ -1437,8 +1533,12 @@ SCREENS.who = () => {
     }, RELS[k].label)));
     if (focusKey) { const b = chips.querySelector(`[data-k="${focusKey}"]`); if (b) b.focus(); }
   };
-  function chooseRel(k) {
+  async function chooseRel(k) {
     if (k === state.rel) return;
+    if (state.memo.some((m) => clean(m))) {
+      const ok = await confirmBox({ title: '관계를 바꿀까요?', message: '관계를 바꾸면 적어 둔 메모가 지워져요.', ok: '바꾸기', cancel: '그대로 두기', danger: true });
+      if (!ok) { paintChips(state.rel); return; }
+    }
     const cur = clean(input.value);
     const isDefault = REL_KEYS.some((r) => RELS[r].defaultName && RELS[r].defaultName === cur);
     state.rel = k;
@@ -1514,6 +1614,9 @@ SCREENS.questions = () => {
   const warnEl = h('div');
   const startBtn = h('button', { class: 'btn', type: 'button', onClick: start }, '촬영 시작하기');
   const addInput = h('input', { class: 'input', type: 'text', maxlength: '200', placeholder: `예: ${josa(n, '이랑', '랑')} 다시 가고 싶은 곳이 있다면요?`, 'aria-label': '직접 쓰는 질문', 'aria-describedby': 'addhelp' });
+  // 쓰다 만 직접 질문도 자동 저장본에 넣고, 되살리면 칸에 다시 채운다
+  if (state.addText) { addInput.value = state.addText; state.addText = ''; }
+  Draft.extra = (snap) => { snap.addText = addInput.value; };
 
   function toggle(id) {
     const on = state.selected.includes(id);
@@ -1740,6 +1843,10 @@ SCREENS.prep = (arg) => {
     if (P.mode === 'notice') { P.mode = 'listen'; handHint.hidden = true; }
   };
   ta.addEventListener('input', touch);
+  Draft.extra = (snap) => {
+    const raw = clean(ta.value);
+    if (P.started && raw && list[P.i]) snap.prepRaw = { ...snap.prepRaw, [list[P.i].id]: raw };
+  };
   // 듣기가 멈췄을 때(재시작 한도, 인터넷 오류): 안내와 "다시 듣기" 버튼
   const reBtn = h('button', { class: 'btn ghost small', type: 'button', onClick: () => { reBtn.hidden = true; hint.textContent = ''; P.restarts = 0; P.failed = false; listen(); } }, '다시 듣기');
   reBtn.hidden = true;
@@ -1846,6 +1953,10 @@ SCREENS.tidy = () => {
   const draft = {};
   items.forEach((it) => { draft[it.id] = state.prep[it.id] !== undefined ? state.prep[it.id] : tidyMemo(state.prepRaw[it.id]); });
   const editing = new Set();
+  // 자동 저장본에 고치던 글이 있으면 그 칸을 고치는 중으로 되살린다
+  for (const it of items) if (typeof state.prepEdit[it.id] === 'string') { draft[it.id] = state.prepEdit[it.id]; editing.add(it.id); }
+  state.prepEdit = {};
+  Draft.extra = (snap) => { snap.prepEdit = {}; for (const id of editing) snap.prepEdit[id] = draft[id] || ''; };
   const listEl = h('div');
   function paint() {
     listEl.replaceChildren(...items.map((it) => {
@@ -2025,6 +2136,7 @@ SCREENS.deliver = (arg) => {
       await dbSaveLetter(letter, [{ blob: rec.blob, mime: rec.mime }]);
       state.dirty = false;
       state = freshState();
+      Draft.clear();
       toast(`${n}에게 보낼 편지를 편지함에 저장했어요.`);
       go('home');
     } catch (e) {
@@ -2856,8 +2968,9 @@ SCREENS.done = (rec) => {
   const qCount = rec.markers.filter((m) => m.kind === 'q').length;
 
   async function discard() {
-    const ok = await confirmBox({ title: '저장하지 않고 나갈까요?', message: '방금 찍은 영상이 모두 사라져요.', ok: '버리고 나가기', cancel: '돌아가기', danger: true });
+    const ok = await confirmBox({ title: '저장하지 않고 나갈까요?', message: Draft.load() ? '방금 찍은 영상이 모두 사라져요. 적어 둔 메모와 질문은 홈에 남아요.' : '방금 찍은 영상이 모두 사라져요.', ok: '버리고 나가기', cancel: '돌아가기', danger: true });
     if (!ok) return;
+    // 영상만 버린다. 적어 둔 메모와 질문은 홈의 '쓰다 만 편지'로 남아 다시 찍을 수 있다
     state.dirty = false; state = freshState(); go('home');
   }
 
