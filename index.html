@@ -375,6 +375,9 @@ html.big .iconbtn svg { width: 26px; height: 26px; }
   .handhint { animation: none !important; opacity: 1; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
 }
+.why .whyp { white-space: pre-line; line-height: 1.8; margin: 0 0 1.1em; }
+.why .whyclose { white-space: pre-line; font-weight: 700; font-size: 1.15em; margin: 1.4em 0 .4em; }
+.why .whysign { opacity: .7; font-size: .95em; text-align: right; }
 </style>
 </head>
 <body>
@@ -1479,6 +1482,7 @@ SCREENS.home = () => {
     h('div', { class: 'grow' }),
     newBtn,
     h('div', { class: 'linkrow' },
+      h('button', { type: 'button', onClick: () => go('why') }, 'IF를 만든 이유'),
       h('button', { type: 'button', onClick: () => go('how') }, '전달은 이렇게 이뤄져요'),
       h('button', { type: 'button', onClick: () => go('settings') }, '설정 (큰 글씨 등)')),
     promiseBlock(),
@@ -1792,6 +1796,43 @@ SCREENS.how = () => {
     h('div', { class: 'demo' }, DEMO_NOTICE),
     promiseBlock(),
     h('div', { class: 'grow' }),
+    h('button', { class: 'btn ghost', type: 'button', onClick: () => go('home') }, '돌아가기'));
+  return { el };
+};
+
+/* 0.7 IF를 만든 이유 (글: business/app-why.md) */
+const WHY = {
+ "title": "오늘 한마디, 남겨 두세요",
+ "sub": "제가 IF를 만든 이유예요",
+ "paras": [
+  "갑작스러운 소식을 들을 때마다\n마음이 먹먹했어요.\n남의 일 같지가 않았어요.",
+  "길에서도, 차 안에서도, 집에서도요.\n어, 어어? 하는 사이에\n사람은 갑자기 떠나기도 해요.",
+  "누가 오늘인 줄 알고 살겠어요.\n그냥 하루하루 사는 거죠.\n저도 그랬어요.",
+  "혼자 지내는 분들 이야기를\n들을 때마다 마음이 쓰였어요.\n특히 겨울에는 더 그랬어요.",
+  "그때마다 생각했어요.\n고맙다, 미안하다, 사랑한다.\n그 말을 못 하고 헤어지면 얼마나 아쉬울까요.",
+  "그래서 오래 상상만 했어요.\n따뜻한 말 한마디를\n미리 남겨 둘 수 있는 앱이 있으면 좋겠다고요.",
+  "IF가 갑작스러운 이별을 막아 주지는 못해요.\n다만 소중한 사람에게 남길 말을\n오늘 꺼내 보도록 곁에서 도울게요."
+ ],
+ "close": "오늘, 한마디만 남겨 두세요.",
+ "sign": "IF 이프를 만든 사람"
+};
+SCREENS.why = () => {
+  const el = h('div', { class: 'page why' },
+    header(() => go('home')),
+    h('h1', null, WHY.title),
+    h('p', { class: 'sub' }, WHY.sub),
+    WHY.paras.map((t) => h('p', { class: 'whyp' }, t)),
+    h('p', { class: 'whyclose' }, WHY.close),
+    h('p', { class: 'whysign' }, WHY.sign),
+    h('div', { class: 'grow' }),
+    h('button', { class: 'btn', type: 'button', onClick: async () => {
+      if (Draft.load()) {
+        const ok = await confirmBox({ title: '쓰다 만 편지가 있어요', message: '새로 시작하면 쓰다 만 내용이 지워져요. 새로 시작할까요?', ok: '지우고 새로 시작', cancel: '돌아가기', danger: true });
+        if (!ok) return;
+        Draft.clear();
+      }
+      state = freshState(); go('who');
+    } }, '오늘 한마디 남기기'),
     h('button', { class: 'btn ghost', type: 'button', onClick: () => go('home') }, '돌아가기'));
   return { el };
 };
