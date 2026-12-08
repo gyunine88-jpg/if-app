@@ -85,6 +85,9 @@ h1 { font-size: 25px; line-height: 1.4; margin: 0 0 8px; font-weight: 700; }
 .btn.ghost { background: var(--panel); color: var(--ink); }
 .btn.ghost:hover { background: #efe6dd; }
 .btn.small { min-height: 46px; font-size: 15px; width: auto; padding: 8px 16px; }
+.genderask p { margin: 0 0 8px; }
+.genderask .chips { margin: 0; }
+.exmore { margin-top: 0; }
 .linkbtn { background: none; border: 0; color: var(--soft); text-decoration: underline; padding: 14px; cursor: pointer; font-size: 14px; display: block; margin: 6px auto 0; }
 .btns { display: grid; gap: 10px; margin-top: 22px; }
 
@@ -177,6 +180,9 @@ h1 { font-size: 25px; line-height: 1.4; margin: 0 0 8px; font-weight: 700; }
 .docnote[hidden] { display: none; }
 .draftbox { border: 2px solid var(--rose); border-radius: 16px; padding: 14px 16px; margin: 0 0 18px; background: rgba(214, 64, 111, 0.06); }
 .draftbox .meta { color: var(--soft); margin: 2px 0 10px; }
+.draftlist { display: grid; gap: 10px; margin: 0 0 14px; }
+.draftlist .draftttl { font-weight: 700; }
+.draftlist .draftbox { margin: 0; }
 .draftbox .row2 { display: flex; gap: 8px; }
 .draftbox .row2 .btn { flex: 1; margin: 0; }
 .docnote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
@@ -544,7 +550,7 @@ function confirmBox({ title, message, ok = '확인', cancel = '취소', danger =
    ============================================================ */
 const SET_KEY = 'if-settings';
 const Settings = {
-  v: { age: null, big: false, hands: true, nod: false },
+  v: { age: null, big: false, hands: true, nod: false, gender: null },
   load() { try { Object.assign(this.v, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch (e) { /* 기본값 */ } this.apply(); },
   save() { try { localStorage.setItem(SET_KEY, JSON.stringify(this.v)); } catch (e) { /* 이번엔 적용돼요 */ } this.apply(); },
   apply() { document.documentElement.classList.toggle('big', !!this.v.big); },
@@ -888,6 +894,38 @@ function childPool(n, m) {
   ];
 }
 
+/* 메모 칸 예문: 쓰는 사람 성별(m 남자 / f 여자 / n 말 안 함)과 관계에 맞춘 세트. 새 편지마다 다른 세트를 띄운다. */
+const EX_SETS = /*EX_SETS*/{"friend":{"m":[["고등학교 입학식 날 옆자리였어요","야자 도망쳐서 라면 먹던 일","고맙다 짜식아"],["군대 훈련소에서 같은 내무반이었어요","면회 와서 치킨 사 들고 온 날","그때 정말 든든했다"],["대학 신입생 환영회에서 만났어요","자취방에서 밤새 게임하던 일","늘 내 편 들어줘서 고맙다"],["동네 놀이터에서 같이 자랐어요","여름 계곡에서 수박 먹던 날","너를 만난 게 행운이었다"],["첫 직장 입사 동기였어요","야근 후 포장마차 어묵탕","그때 버텨 줘서 고맙다"],["중학교 때 짝꿍이었어요","수학여행 밤에 몰래 떠들던 일","그때 미안했다 이제 말한다"],["동네 이발소 앞에서 알게 됐어요","낚시 가서 라면 끓이던 새벽","같이 놀던 날들 고마웠다"],["전역하고 복학해서 만났어요","막걸리에 파전 먹던 비 오는 날","네 덕에 많이 웃었다"],["내 결혼식 사회를 봐 준 친구예요","이사 도와주고 짜장면 먹던 날","네가 있어서 든든했다"],["어릴 때 옆집에 살았어요","구슬치기하고 딱지 따던 골목","네 친구여서 좋았다"]],"f":[["고등학교 단짝으로 만났어요","야자 시간에 쪽지 돌리던 일","네가 내 편이라 든든했어"],["대학 기숙사 룸메이트였어요","시험 기간에 떡볶이 시켜 먹던 밤","그때 고마웠다고 말하고 싶어"],["초등학교 짝꿍이었어요","소풍 때 김밥 바꿔 먹던 일","아직도 네가 보고 싶다"],["아기 엄마 모임에서 알게 됐어요","아이 재우고 맥주 한 캔 하던 밤","너 덕분에 버텼어 고마워"],["첫 직장 동기였어요","퇴근길 호떡 나눠 먹던 겨울","힘들 때 곁에 있어 줘서 고마워"],["중학교 때 같은 합창반이었어요","수학여행 버스에서 노래 부르던 일","그때 서운하게 해서 미안해"],["동네 목욕탕에서 친해졌어요","계절마다 벚꽃 보러 가던 길","같이 걷던 길 다 고마워"],["고향 언니 소개로 알게 됐어요","여행 가서 길 잃고 웃던 날","언니 같은 친구라 고마워"],["같은 동네 이웃으로 알게 됐어요","김장하는 날 수육 싸 먹던 일","늘 반겨 줘서 고마워"],["동창회에서 다시 만났어요","교복 입고 떡볶이 먹던 하굣길","너는 꼭 건강하게 지내"]],"n":[["고등학교 때 같은 동아리였어요","학교 축제 준비하며 밤샌 일","그때 정말 고마웠다"],["대학교 첫 수업에서 만났어요","자취방에서 라면 끓여 먹던 밤","곁에 있어 줘서 고맙다"],["어릴 때 같은 골목에서 자랐어요","여름밤 평상에서 수박 먹던 일","네가 있어 든든했다"],["첫 직장 입사 동기였어요","야근하고 같이 먹던 국밥","힘들 때 큰 힘이 됐어"],["초등학교 때 짝꿍이었어요","운동회 날 이어달리기 하던 일","그때 미안했다"],["여행 동호회에서 알게 됐어요","기차에서 귤 까먹던 겨울 여행","네 덕에 즐거웠어"],["이웃으로 알게 됐어요","비 오는 날 전 부쳐 나눠 먹던 일","늘 따뜻하게 대해 줘서 고맙다"],["수학여행 때 같은 조였어요","숙소에서 베개 싸움하던 밤","네 친구여서 행복했다"],["온라인 모임에서 만났어요","처음 얼굴 보던 날 카페 수다","말 못 했지만 많이 의지했어"],["동네 도서관에서 알게 됐어요","시험 끝나고 아이스크림 먹던 오후","고맙고 또 고맙다"]]},"mom":{"m":[["소풍날 새벽에 김밥 싸 주시던 모습","아픈 날 끓여 주신 죽","엄마 덕에 잘 컸어요 고마워요"],["군대 면회 오셔서 눈물 닦으시던 모습","면회 때 싸 오신 도시락","그때 말 못 했는데 사랑해요"],["비 오는 날 우산 들고 서 계시던 모습","겨울 아침 따뜻한 밥상","속 썩여서 죄송해요"],["첫 월급 내복 받고 웃으시던 모습","명절에 부쳐 주시던 전","더 잘해 드리지 못해 죄송해요"],["어릴 때 업어 주시던 등","반찬통 가득 보내 주신 택배","건강하게 오래 계셔 주세요"],["시장 가는 길에 잡아 주던 손","시험 날 아침 따뜻한 미역국","엄마 아들이라 자랑스러웠어요"],["자취방에 몰래 오셔서 청소하시던 모습","냉장고 가득 채워 주신 반찬","엄마 사랑해요"],["운동회 날 응원하러 와 주시던 모습","아플 때 밤새 옆에 계신 것","늘 걱정만 끼쳐 죄송해요"],["결혼식 날 환하게 웃으시던 모습","손수 담가 주신 김장김치","엄마 아들로 태어나 행복해요"],["퇴근길에 사 오시던 붕어빵 냄새","말없이 용돈 쥐어 주시던 손","엄마 늘 감사하고 사랑해요"]],"f":[["소풍날 새벽에 김밥 싸 주시던 모습","아플 때 끓여 주신 죽","엄마 딸로 태어나 고마워요"],["출산 직후 엄마 생각이 먼저 났어요","산후조리 때 끓여 주신 미역국","엄마 마음 이제 알겠어요"],["하굣길에 우산 들고 서 계시던 모습","겨울 밤 덮어 주신 두꺼운 이불","엄마 닮아 가서 좋아요"],["머리 땋아 주시던 아침","시장에서 사 주신 분홍 원피스","속상하게 한 것 미안해요"],["첫 월급 내복 받고 웃으시던 모습","명절마다 부쳐 주신 전","늘 챙겨 주셔서 고마웠어요"],["결혼하던 날 손 꼭 잡아 주시던 모습","친정 갈 때마다 싸 주신 반찬","엄마 많이 사랑해요"],["어릴 때 자장가 불러 주시던 목소리","겨울이면 떠 주신 털장갑","건강하게 오래 계세요"],["수학여행 전날 짐 싸 주시던 모습","아프면 이마 짚어 주던 손","말 안 듣던 딸이라 미안해요"],["유학 가는 날 공항에서 손 흔들던 모습","전화 끝에 밥 챙겨 먹으라던 말","엄마 늘 보고 싶어요"],["빨래 널던 마당의 햇살 냄새","엄마표 된장찌개","엄마가 제 엄마여서 감사해요"]],"n":[["소풍날 아침 김밥 냄새","감기 걸렸을 때 끓여 주신 죽","엄마 덕분에 잘 컸어요"],["운동회 날 응원 오신 모습","도시락에 넣어 주신 달걀말이","늘 고맙고 사랑해요"],["겨울 밤 이불 덮어 주시던 손","명절마다 부쳐 주던 전","속 썩여서 죄송해요"],["시장 갈 때 잡아 주시던 손","시험 날 아침 미역국","엄마 자랑스러워요"],["첫 월급으로 내복 사 드리던 날","택배로 보내 주신 반찬","늘 챙겨 주셔서 고마웠어요"],["어릴 때 등에 업혀 잠들던 기억","자장가 불러 주던 목소리","건강하게 오래 계세요"],["학교 앞에서 기다려 주시던 모습","비 오는 날 건네 주신 우산","엄마가 엄마여서 고마워요"],["빨래에서 나던 햇살 냄새","엄마표 된장찌개","말 못 했지만 많이 사랑해요"],["여름밤 부채질해 주시던 모습","평상에서 잘라 주시던 수박","그때 투정 부려 미안해요"],["생일 아침 끓여 주신 미역국","몰래 쥐여 주시던 용돈","엄마 덕에 행복했어요"]]},"dad":{"m":[["어깨에 목말 태워 주시던 모습","일요일 아침 같이 가던 목욕탕","아버지 닮아 가서 좋아요"],["군대 면회 오셔서 말없이 서 계시던 모습","몰래 쥐여 주신 용돈","아버지 존경합니다"],["자전거 뒤를 잡아 주시던 손","낚시터에서 끓여 주신 라면","말 못 했지만 사랑합니다"],["퇴근길에 사 오시던 통닭 봉투","같이 보던 야구 중계","늘 든든했어요 고맙습니다"],["운동회 날 응원하시던 목소리","졸업식에서 건네 주신 꽃다발","아버지 아들이라 자랑스러웠어요"],["새벽에 학교까지 태워다 주시던 모습","겨울 아침 미리 데워 주신 차 안","늘 고생 많으셨어요"],["첫 월급 양말 받고 웃으시던 모습","명절 아침 끓여 주신 떡국","건강하게 오래 계세요"],["이발소에 같이 가던 토요일","말없이 잡아 주신 따뜻한 손","아버지 아들이라 행복합니다"],["수학여행 가는 날 용돈 쥐어 주시던 모습","밤늦게 기다려 주시던 거실 불빛","속 썩여서 죄송해요"],["어깨 위에서 보던 불꽃놀이","늘 믿어 주신 것","아버지 사랑합니다"]],"f":[["어릴 때 목말 태워 주시던 모습","일요일마다 사 주시던 뻥튀기","아빠 딸이라 행복해요"],["학교 앞까지 데려다주시던 모습","비 오는 날 건네 주신 우산","아빠 사랑해요"],["결혼식 날 손 잡고 걸어 주시던 모습","몰래 쥐여 주신 용돈 봉투","아빠 걱정시켜 죄송해요"],["빨래 개며 콧노래 부르시던 모습","같이 보던 주말 드라마","말은 없어도 다 알아요 고마워요"],["첫 월급으로 구두 사 드린 날","둘이 먹던 순대국밥","오래오래 건강하세요"],["밤늦게 기다려 주시던 거실 불빛","퇴근길에 사 오신 군고구마","투정 부려 미안해요 아빠"],["졸업식에서 꽃다발 건네 주시던 모습","늘 믿어 주신 것","아빠 딸로 자라서 자랑스러워요"],["아침마다 차로 데려다주던 길","라디오 따라 부르시던 노래","아빠 건강이 제일이에요"],["어릴 적 시장에서 사 주신 풍선","아프면 업고 병원 가시던 등","고생 많으셨어요 사랑해요"],["도시락 싸 주시던 아침","말없이 닦아 주시던 신발","아빠 많이 보고 싶어요"]],"n":[["어릴 때 목말 타고 보던 거리 풍경","주말 아침 같이 먹던 라면","아버지 덕에 잘 컸어요"],["학교 앞까지 태워다 주시던 모습","비 오는 날 건네 주신 우산","늘 고맙고 사랑합니다"],["자전거 뒤를 잡아 주시던 손","놀이공원에서 사 주신 솜사탕","말 못 했지만 존경해요"],["퇴근길 손에 들려 있던 통닭 봉투","같이 보던 스포츠 중계","늘 든든했어요"],["졸업식에서 꽃다발 건네 주시던 모습","늘 믿어 주신 것","믿어 주셔서 고마웠어요"],["새벽에 일 나가시던 뒷모습","월급날 사 오시던 과일","고생 많으셨어요 감사해요"],["여름 평상에서 부채질해 주시던 모습","함께 먹던 수박","속 썩여서 죄송해요"],["밤늦게 기다려 주시던 거실 불빛","몰래 쥐여 주신 용돈","건강하게 오래 계세요"],["첫 월급으로 사 드린 신발 받고 웃으시던 모습","명절 아침 같이 먹던 떡국","늘 챙겨 주셔서 고마웠어요"],["아침마다 라디오 따라 부르시던 노래","손수 싸 주신 도시락","아버지 사랑합니다"]]},"love":{"m":[["친구 소개로 카페에서 만났어요","첫 여행에서 기차를 놓치고 웃던 일","내 곁에 있어 줘서 고마워"],["군대 면회 와 준 날 처음 손잡았어요","비 오는 날 우산 하나로 걷던 길","기다려 줘서 고마워"],["회사 신입 환영회에서 처음 봤어요","퇴근길에 나눠 먹던 호빵","늘 웃게 해 줘서 고마워"],["대학 동아리 엠티에서 만났어요","새벽 바닷가에서 같이 보던 해돋이","네 편이어서 행복했어"],["소개팅에서 어색하게 만났어요","첫눈 오던 날 같이 먹던 어묵","미안한 것도 많았어 사랑해"],["같은 동네 도서관에서 마주쳤어요","자취방에서 서툴게 끓여 준 라면","나랑 살아 줘서 고마워"],["프러포즈하던 날 둘이 걷던 공원","신혼집 이사한 날 먹던 짜장면","늘 고맙고 사랑해"],["첫 아이 안고 같이 울던 복도","새벽마다 번갈아 아이 달래던 일","당신이 있어 든든했어"],["친구들 모임에서 눈이 마주쳤어요","벚꽃 아래서 찍은 첫 사진","함께한 날들 다 고마워"],["어릴 적 동네 친구로 시작했어요","결혼기념일마다 먹던 칼국수","당신이 있어서 행복했어"]],"f":[["친구 소개로 카페에서 만났어요","첫 여행에서 길 잃고 웃던 일","내 곁에 있어 줘서 고마워"],["회사 엘리베이터에서 자주 마주쳤어요","겨울 퇴근길에 나눠 먹던 군밤","늘 웃게 해 줘서 고마워"],["대학 도서관에서 처음 만났어요","시험 끝나고 걷던 벚꽃길","나를 아껴 줘서 고마워"],["소개팅에서 떨려서 말도 못 했어요","첫눈 오던 날 걷던 골목길","부족한 나 사랑해 줘서 고마워"],["같은 동네에서 오다가다 알았어요","비 오는 날 우산 하나로 걷던 길","같이 있어 줘서 고마워"],["여행 가서 우연히 만났어요","바닷가에서 먹던 컵라면","당신 만나서 행복해요"],["결혼하자던 날 레스토랑 불빛","신혼집에서 처음 끓인 김치찌개","늘 고맙고 사랑해요"],["임신했다고 말하던 날 당신 표정","함께 준비하던 작은 아기 옷","함께해 줘서 든든했어요"],["친구 결혼식에서 처음 봤어요","첫 데이트 때 같이 본 영화","함께한 날들 다 고마워요"],["동호회에서 만나 친해졌어요","결혼기념일마다 먹던 수제비","당신이 있어 행복했어요"]],"n":[["지인 소개로 카페에서 만났어요","처음 간 여행에서 기차를 놓친 일","곁에 있어 줘서 고마워요"],["회사 복도에서 자주 마주쳤어요","겨울 퇴근길 나눠 먹던 어묵","늘 웃게 해 줘서 고마워요"],["대학 동아리에서 처음 만났어요","시험 끝나고 걷던 은행나무 길","나를 아껴 줘서 고마워요"],["소개팅에서 어색하게 웃기만 했어요","첫눈 오던 날 걷던 골목","부족한 나를 사랑해 줘서 고마워요"],["같은 동네에서 오다가다 알았어요","우산 하나로 걷던 비 오는 길","같이 있어 줘서 고마워요"],["여행 가서 우연히 만났어요","새벽 바닷가에서 보던 해돋이","당신 만나서 행복했어요"],["프러포즈하던 날 걷던 공원","신혼집 이사한 날 먹던 짜장면","늘 고맙고 사랑해요"],["친구 모임에서 눈이 마주쳤어요","벚꽃 아래서 찍은 첫 사진","함께한 날들 다 고마워요"],["옆 동네 서점에서 자주 봤어요","비 오는 날 같이 읽던 책","미안한 것도 많았어요 사랑해요"],["같은 학교 선후배로 시작했어요","결혼기념일마다 먹던 수제비","함께해서 든든했어요"]]},"child":{"m":[["새벽에 병원 복도를 서성이던 날","같이 자전거 배우다 넘어져 웃던 일","네가 내 자식이라 자랑스럽다"],["첫 울음소리에 가슴이 뛰던 날","놀이터에서 목말 태우고 웃던 일","아빠가 늘 네 편이야"],["손가락을 꼭 쥐던 작은 손","캠핑장에서 라면 끓여 먹던 밤","하고 싶은 거 마음껏 해라"],["눈 오는 날 태어났어요","눈사람 만들다 같이 젖은 날","힘들 땐 쉬어 가도 괜찮아"],["첫걸음 떼던 날 거실 풍경","퇴근길에 달려와 안기던 일","네 웃음이 내 힘이었어"],["입학식 날 큰 가방 메고 가던 뒷모습","운동회 날 같이 달리던 일","네가 건강하면 그걸로 됐다"],["졸업식 날 꽃다발 들고 웃던 모습","둘이 먹던 야식 라면","아빠가 잘 못해 줘서 미안하다"],["수능 보던 날 교문 앞 새벽 공기","시험 끝나고 같이 먹은 곰탕","네가 얼마나 애썼는지 안다"],["첫 월급 받고 밥 사 주던 날","둘이 낚시하며 웃던 오후","고맙다 많이 사랑한다"],["어릴 적 자장가 불러 주던 밤","가을 소풍에서 찍은 사진","네가 네 길을 가도 응원할게"]],"f":[["처음 울음소리를 듣던 순간","같이 김밥 싸다 웃던 소풍 전날","엄마가 많이 사랑한다"],["작은 손가락을 꼭 쥐던 날","비 오는 날 장화 신고 첨벙대던 일","건강하고 행복하렴"],["눈 오던 새벽에 병원 가던 길","눈썰매 타다 같이 넘어져 웃던 일","엄마한테 늘 선물이야"],["품에 안고 같이 잠들던 밤","놀이터에서 비눗방울 불던 오후","네 곁에 항상 엄마가 있어"],["처음 안아 본 날 따뜻한 무게","둘이 손잡고 걷던 시장 길","엄마가 부족해서 미안해"],["입학식 날 큰 가방 메고 가던 뒷모습","운동회 날 학부모 달리기에서 웃던 일","네가 자랑스럽다"],["첫걸음 떼던 날 거실 풍경","함께 부르던 자장가","네 길을 늘 응원할게"],["아기 냄새가 포근했던 첫 봄","같이 끓여 먹던 떡볶이","엄마 곁에 와 줘서 고마워"],["졸업식 날 꽃다발 들고 웃던 모습","방학마다 같이 가던 외갓집","힘들 땐 쉬어 가도 괜찮아"],["수능 날 교문 앞에서 기도하던 새벽","끝난 뒤 둘이 먹은 칼국수","얼마나 애썼는지 다 알아"]],"n":[["새벽 병원에서 첫 울음을 듣던 날","같이 자전거 타다 웃던 일","네가 있어 늘 행복했다"],["작은 손가락을 꼭 쥐던 순간","비 오는 날 우산 쓰고 웃던 산책","건강하고 행복하렴"],["눈 오던 날 태어났어요","눈사람 만들다 같이 젖은 날","힘들 땐 쉬어 가도 괜찮아"],["처음 안아 본 날 따뜻한 무게","둘이 손잡고 걷던 시장 길","부족해서 미안하다"],["입학식 날 큰 가방 메고 가던 뒷모습","운동회 날 같이 달리던 일","건강하면 그걸로 됐다"],["첫걸음 떼던 날 거실 풍경","퇴근하면 달려와 안기던 일","네 웃음이 내 힘이었어"],["졸업식 날 꽃다발 들고 웃던 모습","방학마다 떠난 바다 여행","고맙다 많이 사랑한다"],["수능 날 교문 앞 새벽 공기","끝난 뒤 둘이 먹은 칼국수","얼마나 애썼는지 안다"],["자장가 불러 주던 밤","가을 소풍에서 찍은 사진","네 길을 늘 응원할게"],["첫 월급으로 밥 사 주던 날","둘이 웃으며 걷던 퇴근길","네가 내 자식이라 자랑스럽다"]]}}/*EX_SETS_END*/;
+const GENDERS = [{ id: 'm', label: '남자' }, { id: 'f', label: '여자' }, { id: 'n', label: '말 안 할래요' }];
+const EX_LAST_KEY = 'if-ex-last';
+function exSets(rel) {
+  const byRel = EX_SETS[rel] || {};
+  const g = ['m', 'f'].includes(Settings.v.gender) ? Settings.v.gender : 'n';
+  // 남자·여자를 고르면 그 성별 세트에 누구에게나 맞는 세트를 더해 더 다양하게 보여 준다
+  const list = (byRel[g] || []).concat(g === 'n' ? [] : (byRel.n || []));
+  return list.length ? list : (byRel.n && byRel.n.length ? byRel.n : [RELS[rel].ex]);
+}
+// 이 편지에 쓸 예문 세트 번호를 정한다. 지난번과 겹치지 않게 고른다.
+function pickEx(force) {
+  if (!force && Number.isInteger(state.exIdx)) return;
+  let last = -1;
+  try { last = parseInt(localStorage.getItem(EX_LAST_KEY), 10); } catch (e) { /* 없음 */ }
+  // 실제로 보이는 세트(번호 % 목록 길이)가 지금 것, 지난번 것과 겹치지 않게 고른다
+  const len = exSets(state.rel).length;
+  const cur = Number.isInteger(state.exIdx) ? state.exIdx % len : -1;
+  const prev = Number.isInteger(last) && last >= 0 ? last % len : -1;
+  const free = [...Array(len).keys()].filter((i) => i !== cur && i !== prev);
+  const pool = free.length ? free : [...Array(len).keys()].filter((i) => i !== cur);
+  const x = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
+  state.exIdx = x;
+  try { localStorage.setItem(EX_LAST_KEY, String(x)); } catch (e) { /* 괜찮아요 */ }
+}
+function curEx(rel) {
+  const list = exSets(rel);
+  const set = list[(state.exIdx || 0) % list.length];
+  return [0, 1, 2].map((i) => (set && set[i]) || RELS[rel].ex[i]);
+}
+
 const RELS = {
   friend: {
     label: '친구', defaultName: '', namePh: '예: 민수', pool: friendPool,
@@ -923,11 +961,14 @@ const MAX_Q = 5;
    ============================================================ */
 let state = freshState();
 function freshState() {
-  return { name: '', rel: 'friend', memo: ['', '', ''], selected: [], custom: [], seq: 0, sig: '', dirty: false, prepRaw: {}, prep: {}, prepEdit: {}, addText: '' };
+  return { name: '', rel: 'friend', memo: ['', '', ''], selected: [], custom: [], seq: 0, sig: '', dirty: false, prepRaw: {}, prep: {}, prepEdit: {}, addText: '', draftId: '', exIdx: null };
 }
 /* 쓰다 만 편지 자동 저장: 글을 쓰고 3초 뒤, 화면이 바뀔 때, 앱이 가려질 때 이 휴대폰에 저장한다.
-   앱이 꺼져도 다음에 열면 이어서 쓸 수 있다. (영상은 여기 저장하지 않는다) */
-const DRAFT_KEY = 'if-draft-v1';
+   앱이 꺼져도 다음에 열면 이어서 쓸 수 있다. 쓰다 만 편지는 여러 개(최근 DRAFT_MAX개)를 따로 보관하고,
+   새 편지를 시작해도 지워지지 않는다. (영상은 여기 저장하지 않는다) */
+const DRAFT_KEY = 'if-drafts-v2';
+const DRAFT_OLD_KEY = 'if-draft-v1'; // 예전 한 개짜리 저장본: 처음 열 때 목록으로 옮긴다
+const DRAFT_MAX = 10;
 const DRAFT_SCREENS = { who: 'who', memo: 'memo', questions: 'questions', prep: 'questions', tidy: 'tidy' };
 let curScreen = '';
 const Draft = {
@@ -941,6 +982,24 @@ const Draft = {
       || Object.values(st.prepRaw || {}).some((x) => clean(x)) || Object.values(st.prep || {}).some((x) => clean(x))
       || Object.values(st.prepEdit || {}).some((x) => clean(x)) || clean(st.addText));
   },
+  readRaw() {
+    let list = [];
+    try { const v = JSON.parse(localStorage.getItem(DRAFT_KEY) || '[]'); if (Array.isArray(v)) list = v; } catch (e) { /* 깨진 저장본은 비운다 */ }
+    try {
+      const old = JSON.parse(localStorage.getItem(DRAFT_OLD_KEY) || 'null');
+      if (old && old.state && typeof old.state === 'object') {
+        old.id = old.state.draftId = `d${old.at || Date.now()}`;
+        if (!list.some((d) => d && d.id === old.id)) list.push(old);
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(list));
+      }
+      localStorage.removeItem(DRAFT_OLD_KEY);
+    } catch (e) { /* 옮기지 못하면 다음에 다시 시도 */ }
+    return list.filter((d) => d && typeof d.id === 'string');
+  },
+  write(list) {
+    list.sort((x, y) => (y.at || 0) - (x.at || 0));
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(list.slice(0, DRAFT_MAX))); } catch (e) { /* 저장 공간 없음: 이번엔 넘어가요 */ }
+  },
   save() {
     clearTimeout(this.timer); this.timer = null;
     if (!DRAFT_SCREENS[curScreen]) return;
@@ -948,16 +1007,22 @@ const Draft = {
     const snap = JSON.parse(JSON.stringify(rest));
     if (this.extra) { try { this.extra(snap); } catch (e) { /* 무시 */ } }
     // 아직 state에 들어가지 않은 글(extra)까지 더한 저장본으로 '내용 있음'을 판단한다
-    if (!this.hasContent(snap)) { if (this.lastSnap !== 'EMPTY') { this.lastSnap = 'EMPTY'; try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* 무시 */ } } return; }
-    const body = JSON.stringify(snap);
+    if (!this.hasContent(snap)) {
+      if (state.draftId && this.lastSnap !== `EMPTY:${state.draftId}`) { this.lastSnap = `EMPTY:${state.draftId}`; this.clear(state.draftId); }
+      return;
+    }
+    if (!state.draftId) state.draftId = `d${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
+    snap.draftId = state.draftId;
+    const body = JSON.stringify(snap) + DRAFT_SCREENS[curScreen];
     if (body === this.lastSnap) return;
     this.lastSnap = body;
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ state: snap, screen: DRAFT_SCREENS[curScreen], at: Date.now() })); } catch (e) { /* 저장 공간 없음: 이번엔 넘어가요 */ }
+    const list = this.readRaw().filter((d) => d.id !== state.draftId);
+    list.push({ id: state.draftId, state: snap, screen: DRAFT_SCREENS[curScreen], at: Date.now() });
+    this.write(list);
   },
   soon() { clearTimeout(this.timer); this.timer = setTimeout(() => this.save(), 3000); },
-  load() {
+  sanitize(d) {
     try {
-      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
       if (!d || !d.state || typeof d.state !== 'object') return null;
       const st = Object.assign(freshState(), d.state, { dirty: false });
       if (!RELS[st.rel]) st.rel = 'friend';
@@ -971,12 +1036,21 @@ const Draft = {
       const maxC = Math.max(0, ...st.custom.map((c) => parseInt(c.id.slice(1), 10) || 0));
       st.seq = Number.isFinite(st.seq) ? Math.max(st.seq, maxC) : maxC;
       st.selected = Array.isArray(st.selected) ? st.selected.filter((x) => typeof x === 'string') : [];
-      d.state = st;
-      d.screen = ['who', 'memo', 'questions', 'tidy'].includes(d.screen) ? d.screen : 'memo';
-      return d;
+      st.exIdx = Number.isInteger(st.exIdx) && st.exIdx >= 0 ? st.exIdx : null;
+      st.draftId = d.id;
+      const screen = ['who', 'memo', 'questions', 'tidy'].includes(d.screen) ? d.screen : 'memo';
+      return { id: d.id, state: st, screen, at: Number(d.at) || Date.now() };
     } catch (e) { return null; }
   },
-  clear() { clearTimeout(this.timer); this.timer = null; this.lastSnap = ''; try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* 무시 */ } },
+  all() { return this.readRaw().map((d) => this.sanitize(d)).filter(Boolean).sort((x, y) => y.at - x.at); },
+  // 지금 쓰고 있는 편지의 저장본(없으면 null)
+  load() { return state.draftId ? (this.all().find((d) => d.id === state.draftId) || null) : null; },
+  clear(id = state.draftId) {
+    clearTimeout(this.timer); this.timer = null;
+    if (!id) return;
+    if (id === state.draftId) this.lastSnap = '';
+    this.write(this.readRaw().filter((d) => d.id !== id));
+  },
 };
 // 어느 글상자든 쓰면 3초 뒤 저장 (state는 각 화면의 input 처리에서 먼저 바뀐다)
 document.addEventListener('input', () => { if (DRAFT_SCREENS[curScreen]) Draft.soon(); });
@@ -1167,8 +1241,8 @@ function splitLong(s, max = 50) {
   return out;
 }
 // 문장 단위로 하나씩 이어 읽는다. 앞 문장이 끝나야(onend/onerror) 다음 문장을 큐에 넣는다.
-function speak(text) {
-  if (!Voice.supported) return;
+function speak(text, onDone) {
+  if (!Voice.supported) { if (onDone) onDone(); return; }
   stopSpeak();
   const gen = Voice.gen;
   const parts = (toSpeech(text).match(/[^.?!]+[.?!]*/g) || []).map((s) => s.trim())
@@ -1176,7 +1250,8 @@ function speak(text) {
   const natural = Voice.ko && voiceScore(Voice.ko) >= 80;
   let i = 0;
   const next = () => {
-    if (gen !== Voice.gen || i >= parts.length) return;
+    if (gen !== Voice.gen) return;
+    if (i >= parts.length) { if (onDone) onDone(); return; }
     const piece = parts[i++];
     const u = new SpeechSynthesisUtterance(piece);
     u.lang = 'ko-KR';
@@ -1445,33 +1520,32 @@ const SCREENS = {};
 /* 1. 편지함 */
 SCREENS.home = () => {
   const list = h('div', { 'aria-live': 'polite' });
-  const draft = Draft.load();
-  const newBtn = h('button', { class: 'btn', type: 'button', onClick: async () => {
-    if (Draft.load()) {
-      const ok = await confirmBox({ title: '쓰다 만 편지가 있어요', message: '새로 시작하면 쓰다 만 내용이 지워져요. 새로 시작할까요?', ok: '지우고 새로 시작', cancel: '돌아가기', danger: true });
-      if (!ok) return;
-      Draft.clear();
-    }
-    state = freshState(); go('who');
-  } }, '+ 새 영상편지');
+  const drafts = Draft.all();
+  const newBtn = h('button', { class: 'btn', type: 'button', onClick: () => { state = freshState(); go('who'); } }, '+ 새 영상편지');
   let draftBox = null;
-  if (draft) {
-    const who = clean(draft.state.name) || RELS[draft.state.rel].defaultName;
-    draftBox = h('div', { class: 'draftbox', role: 'status' },
-      h('div', { class: 'who' }, '쓰다 만 편지가 있어요'),
-      h('div', { class: 'meta' }, `${who ? `${toWho(who)} · ` : `${RELS[draft.state.rel].label}에게 · `}${fmtDate(draft.at)} ${pad2(new Date(draft.at).getHours())}:${pad2(new Date(draft.at).getMinutes())} 자동 저장`),
-      h('div', { class: 'row2' },
-        h('button', { class: 'btn', type: 'button', onClick: () => {
-          state = draft.state;
-          const ids = new Set(buildPool().map((p) => p.id));
-          state.selected = state.selected.filter((x) => ids.has(x)).slice(0, MAX_Q);
-          go(draft.screen);
-        } }, '이어서 쓰기'),
-        h('button', { class: 'btn ghost', type: 'button', onClick: async () => {
-          const ok = await confirmBox({ title: '쓰다 만 편지를 지울까요?', message: '지우면 되돌릴 수 없어요.', ok: '지우기', cancel: '돌아가기', danger: true });
-          if (!ok) return;
-          Draft.clear(); go('home');
-        } }, '지우기')));
+  if (drafts.length) {
+    draftBox = h('div', { class: 'draftlist', role: 'region', 'aria-label': '쓰다 만 편지' },
+      h('div', { class: 'draftttl' }, `쓰다 만 편지 ${drafts.length}개`),
+      drafts.map((draft) => {
+        const who = clean(draft.state.name) || RELS[draft.state.rel].defaultName;
+        const d = new Date(draft.at);
+        return h('div', { class: 'draftbox' },
+          h('div', { class: 'who' }, who ? toWho(who) : `${RELS[draft.state.rel].label}에게`),
+          h('div', { class: 'meta' }, `${fmtDate(draft.at)} ${pad2(d.getHours())}:${pad2(d.getMinutes())} 자동 저장`),
+          h('div', { class: 'row2' },
+            h('button', { class: 'btn', type: 'button', onClick: () => {
+              state = draft.state;
+              const ids = new Set(buildPool().map((p) => p.id));
+              state.selected = state.selected.filter((x) => ids.has(x)).slice(0, MAX_Q);
+              go(draft.screen);
+            } }, '이어서 쓰기'),
+            h('button', { class: 'btn ghost', type: 'button', onClick: async () => {
+              const ok = await confirmBox({ title: '이 쓰다 만 편지를 지울까요?', message: '지우면 되돌릴 수 없어요.', ok: '지우기', cancel: '돌아가기', danger: true });
+              if (!ok) return;
+              Draft.clear(draft.id); go('home');
+            } }, '지우기')));
+      }),
+      drafts.length >= DRAFT_MAX ? h('p', { class: 'meta' }, `쓰다 만 편지는 최근 ${DRAFT_MAX}개까지 보관돼요.`) : null);
   }
   const el = h('div', { class: 'page' },
     header(),
@@ -1581,17 +1655,35 @@ SCREENS.who = () => {
 SCREENS.memo = () => {
   const R = RELS[state.rel];
   const n = whoName();
+  pickEx(false);
+  const EX = curEx(state.rel);
+  const tas = [];
   const fields = R.memo.map((label, i) => {
-    const ta = h('textarea', { class: 'input', rows: '3', maxlength: '1000', id: `memo${i}`, placeholder: `예: ${R.ex[i]}` });
+    const ta = h('textarea', { class: 'input', rows: '3', maxlength: '1000', id: `memo${i}`, placeholder: `예: ${EX[i]}` });
+    tas.push(ta);
     ta.value = state.memo[i];
     ta.addEventListener('input', () => { state.memo[i] = ta.value; });
     return h('div', null, h('label', { class: 'label', for: `memo${i}` }, label), ta, micField(ta, { label: `메모 ${i + 1}` }));
   });
+  // 성별을 아직 안 골랐으면 한 번만 묻는다 (설정에서 언제든 바꿀 수 있어요)
+  const genderAsk = Settings.v.gender ? null : h('div', { class: 'tip genderask' },
+    h('p', null, '예문을 회원님께 맞춰 드릴게요. 회원님은…'),
+    h('div', { class: 'chips', role: 'radiogroup', 'aria-label': '회원님 성별' }, ...GENDERS.map((g) => h('button', {
+      class: 'chip', type: 'button', role: 'radio', 'aria-checked': 'false',
+      onClick: () => { Settings.v.gender = g.id; Settings.save(); pickEx(true); go('memo'); },
+    }, g.label))));
   const el = h('div', { class: 'page' },
     header(() => go('who')),
     h('h1', null, `${n}에 대해 알려 주세요`),
     h('p', { class: 'sub' }, '한두 단어도, 길게 쓰셔도 괜찮아요. 비워 두어도 돼요. 길게 쓰시면 질문에는 앞부분만 넣고, 촬영할 때 쓰신 메모를 화면에 띄워 드려요.'),
+    genderAsk,
     fields,
+    h('button', { class: 'linkbtn exmore', type: 'button', onClick: () => {
+      pickEx(true);
+      const ex = curEx(state.rel);
+      tas.forEach((t, i) => { t.placeholder = `예: ${ex[i]}`; });
+      Draft.soon();
+    } }, '다른 예문 보기 ↻'),
     h('div', { class: 'grow' }),
     h('div', { class: 'btns' },
       h('button', {
@@ -1760,11 +1852,17 @@ SCREENS.settings = () => {
     onClick: () => { Settings.v.age = a.id; Settings.v.big = a.big; Settings.save(); go('settings'); },
   }, a.label)));
   paintChips();
+  const gChips = h('div', { class: 'chips', role: 'radiogroup', 'aria-label': '회원님 성별' }, ...GENDERS.map((g) => h('button', {
+    class: 'chip', type: 'button', role: 'radio', 'aria-checked': String(Settings.v.gender === g.id),
+    onClick: () => { Settings.v.gender = g.id; Settings.save(); go('settings'); },
+  }, g.label)));
   const el = h('div', { class: 'page' },
     header(() => go('home')),
     h('h1', null, '설정'),
     h('div', { class: 'label' }, '나이대 (이 휴대폰 안에만 저장돼요)'),
     chips,
+    h('div', { class: 'label' }, '나는 (예문을 맞춰 드려요)'),
+    gChips,
     h('div', { class: 'label' }, '보기'),
     bigCb,
     h('div', { class: 'label' }, '촬영'),
@@ -1827,14 +1925,7 @@ SCREENS.why = () => {
     h('p', { class: 'whyclose' }, WHY.close),
     h('p', { class: 'whysign' }, WHY.sign),
     h('div', { class: 'grow' }),
-    h('button', { class: 'btn', type: 'button', onClick: async () => {
-      if (Draft.load()) {
-        const ok = await confirmBox({ title: '쓰다 만 편지가 있어요', message: '새로 시작하면 쓰다 만 내용이 지워져요. 새로 시작할까요?', ok: '지우고 새로 시작', cancel: '돌아가기', danger: true });
-        if (!ok) return;
-        Draft.clear();
-      }
-      state = freshState(); go('who');
-    } }, '오늘 한마디 남기기'),
+    h('button', { class: 'btn', type: 'button', onClick: () => { state = freshState(); go('who'); } }, '오늘 한마디 남기기'),
     h('button', { class: 'btn ghost', type: 'button', onClick: () => go('home') }, '돌아가기'));
   return { el };
 };
@@ -2178,8 +2269,9 @@ SCREENS.deliver = (arg) => {
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
       await dbSaveLetter(letter, [{ blob: rec.blob, mime: rec.mime }]);
       state.dirty = false;
+      const savedDraft = state.draftId;
       state = freshState();
-      Draft.clear();
+      Draft.clear(savedDraft);
       toast(`${n}에게 보낼 편지를 편지함에 저장했어요.`);
       go('home');
     } catch (e) {
@@ -2550,7 +2642,7 @@ SCREENS.record = () => {
     stream: null, recorder: null, chunks: [], timer: null, countTimer: null, count: 0, discard: false,
     spoken: new Set(), dead: false, camReady: false, settled: false, voiceOn: voicePref, mime: null,
     lastNext: 0, finishAt: 0, finishTimer: null, wake: null, autoPaused: false,
-    actx: null, analyser: null, buf: null, hfTimer: null, nod: null,
+    actx: null, analyser: null, buf: null, hfTimer: null, nod: null, pd: false, pdTimer: null,
     hf: { mode: 'listen', calibAt: 0, sum: 0, cnt: 0, floor: null, thr: 0, spokeMs: 0, lastVoice: 0, prev: 0, noticeAt: 0, stepAt: 0 },
   };
   const elapsed = () => (R.tAcc + (R.tRun != null ? performance.now() - R.tRun : 0)) / 1000;
@@ -2612,7 +2704,7 @@ SCREENS.record = () => {
     dots.setAttribute('aria-label', `질문 ${st.n} / ${items.length}`);
     dots.replaceChildren(...items.map((_, k) => h('i', { class: k < st.n - 1 ? 'done' : k === st.n - 1 ? 'cur' : '' })));
     cap.set(stepLabel(st), st.ask, st.note);
-    pill.classList.toggle('on', ph === 'rec' && !R.paused);
+    pill.classList.toggle('on', ph === 'rec' && !R.paused && !R.pd);
     if (ph !== 'rec' && ph !== 'stopping') timeEl.textContent = '00:00';
 
     readyBox.hidden = ph !== 'ready';
@@ -2631,12 +2723,13 @@ SCREENS.record = () => {
     voiceBtn.disabled = !voiceAvail();
     replayBtn.hidden = !voiceActive();
     vnote.textContent = R.settled && !voiceAvail() ? '이 브라우저엔 한국어 목소리가 없어 자막만 보여요'
-      : voiceActive() ? '목소리가 영상에 같이 녹음될 수 있어요. 이어폰을 쓰면 덜 들어가요.' : '';
+      : voiceActive() ? (canPause ? '질문을 읽는 동안은 녹화가 잠깐 멈춰요. 질문 목소리는 영상에 들어가지 않고 자막으로만 남아요.' : '목소리가 영상에 같이 녹음될 수 있어요. 이어폰을 쓰면 덜 들어가요.') : '';
 
     hint.textContent = !R.camReady ? '카메라를 준비하고 있어요'
       : ph === 'ready' ? (Settings.v.hands ? '준비되면 시작해 주세요. 말씀을 마치고 잠시 가만히 계시면 다음 질문으로 넘어가요.' : '준비되면 시작해 주세요. 질문은 자막으로 이어져요.')
       : ph === 'count' ? ''
       : R.paused ? '쉬는 중이에요. 준비되면 “이어서 찍기”를 눌러 주세요.'
+      : R.pd ? '질문을 듣고 계세요. 다 읽으면 녹화가 다시 이어져요.'
       : R.i === total - 1 ? '' // 마지막 단계는 아래의 눈에 띄는 안내가 대신한다
       : Settings.v.hands ? '말씀을 마치고 잠시 계시면 넘어가요. 손으로 “다음”을 눌러도 돼요. 영상은 끊기지 않아요.'
       : '말이 끝나면 “다음”을 눌러 주세요. 영상은 끊기지 않아요.';
@@ -2646,15 +2739,41 @@ SCREENS.record = () => {
 
   function speakCurrent() {
     const ok = R.phase === 'ready' || (R.phase === 'rec' && !R.paused);
-    if (voiceActive() && ok && R.camReady) { R.spoken.add(R.i); speak(steps[R.i].text); }
+    if (!(voiceActive() && ok && R.camReady)) return;
+    R.spoken.add(R.i);
+    if (R.phase === 'rec' && canPause) pdAsk(); else speak(steps[R.i].text);
   }
+  /* 인간극장처럼: 녹화 중에는 질문을 읽는 동안 녹화를 잠깐 멈춰서 질문 목소리가 영상에 들어가지 않게 한다.
+     질문은 영상에 남지 않고, 그 시점(marker)에 자막으로만 보인다. */
+  function pdAsk() {
+    const rec = R.recorder;
+    if (!rec) return;
+    clearTimeout(R.pdTimer);
+    try { if (rec.state === 'recording') rec.pause(); } catch (e) { speak(steps[R.i].text); return; }
+    if (R.tRun != null) { R.tAcc += performance.now() - R.tRun; R.tRun = null; }
+    R.pd = true;
+    paint();
+    speak(steps[R.i].text, () => { R.pdTimer = setTimeout(pdResume, 350); });
+  }
+  function pdResume() {
+    if (R.dead || !R.pd) return;
+    R.pd = false;
+    const rec = R.recorder;
+    if (R.phase === 'rec' && !R.paused && rec && rec.state === 'paused') {
+      try { rec.resume(); } catch (e) { /* 무시 */ }
+      R.tRun = performance.now();
+      hfReset();
+    }
+    paint();
+  }
+  function pdCancel() { clearTimeout(R.pdTimer); R.pd = false; }
   function toggleVoice() {
     R.voiceOn = !R.voiceOn;
     try { localStorage.setItem(DOC_VOICE_KEY, R.voiceOn ? '1' : '0'); } catch (e) { /* 저장 못 해도 이번엔 적용돼요 */ }
-    if (R.voiceOn) speakCurrent(); else stopSpeak();
+    if (R.voiceOn) speakCurrent(); else { stopSpeak(); if (R.pd) pdResume(); }
     paint();
   }
-  function replay() { if (voiceAvail() && !R.paused && R.phase !== 'stopping') speak(steps[R.i].text); }
+  function replay() { if (voiceAvail() && !R.paused && R.phase !== 'stopping') { if (R.phase === 'rec' && canPause) pdAsk(); else speak(steps[R.i].text); } }
 
   // 녹화
   function pickMime() {
@@ -2668,6 +2787,8 @@ SCREENS.record = () => {
   function begin() {
     if (R.phase !== 'ready' || !R.camReady) return;
     stopSpeak(); // 목소리가 녹음에 섞이지 않게
+    // 아이폰 사파리는 버튼 누름 밖에서 시작한 읽어 주기를 무시할 수 있어, 버튼을 누른 지금 미리 깨워 둔다
+    try { if (voiceActive() && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch (e) { /* 괜찮아요 */ }
     SpeechIn.stopAll(); // 녹화 중에는 음성 인식을 쓰지 않는다
     setupAudio(); // 사용자 동작(시작 버튼) 안에서 AudioContext를 만들거나 깨운다
     R.phase = 'count'; R.count = 3;
@@ -2719,6 +2840,7 @@ SCREENS.record = () => {
     timeEl.textContent = '00:00';
     R.timer = setInterval(() => { timeEl.textContent = fmt(Math.floor(elapsed())); }, 250);
     paint();
+    speakCurrent(); // 첫 질문도 녹화를 멈춘 채 읽는다
   }
   // 멈추기: 끝나는 신호(onstop)가 올 때까지 다른 버튼을 막는다
   function stopRecorder(discard) {
@@ -2728,6 +2850,7 @@ SCREENS.record = () => {
     if (R.tRun != null) { R.tAcc += performance.now() - R.tRun; R.tRun = null; }
     R.discard = !!discard;
     R.phase = 'stopping';
+    pdCancel();
     hfStop();
     stopSpeak();
     paint();
@@ -2735,6 +2858,9 @@ SCREENS.record = () => {
   }
   function togglePause() {
     if (R.phase !== 'rec' || !R.recorder) return;
+    if (R.pd) { // 질문을 읽는 중(녹화는 이미 멈춤)에 쉬기를 누르면 그대로 쉬기로 바꾼다
+      pdCancel(); stopSpeak(); R.paused = true; paint(); return;
+    }
     try {
       if (!R.paused) {
         R.recorder.pause();
@@ -2758,6 +2884,7 @@ SCREENS.record = () => {
     if (now - R.lastNext < 800) return; // 0.8초 안에 다시 눌리면 무시 (두 번 눌려 끝나는 일 방지)
     if (R.i === total - 1 && now < R.finishAt) return; // "마치기" 1초 잠금
     R.lastNext = now;
+    if (R.pd) { pdCancel(); stopSpeak(); }
     if (R.i + 1 >= total) { stopRecorder(false); return; }
     R.i += 1;
     hfReset();
@@ -2769,7 +2896,8 @@ SCREENS.record = () => {
     const st = steps[R.i];
     R.markers.push({ t: Math.round(elapsed() * 10) / 10, kind: st.kind, n: st.n, note: st.note, ask: st.ask });
     paint();
-    speakCurrent();
+    if (voiceActive() && canPause) speakCurrent();
+    else { if (R.recorder && R.recorder.state === 'paused' && !R.paused) { R.pd = true; pdResume(); } speakCurrent(); }
   }
   async function restart() {
     if (R.phase !== 'rec') return;
@@ -2911,7 +3039,7 @@ SCREENS.record = () => {
   }
   function hfTick() {
     // 일시정지, 카운트다운, 멈추는 중, 마지막 단계에서는 작동하지 않는다
-    if (R.dead || R.phase !== 'rec' || R.paused || R.i >= total - 1) { hfShow(false); if (R.hf.mode === 'notice') R.hf.mode = 'listen'; return; }
+    if (R.dead || R.phase !== 'rec' || R.paused || R.pd || R.i >= total - 1) { hfShow(false); if (R.hf.mode === 'notice') R.hf.mode = 'listen'; return; }
     const now = performance.now();
     const f = R.hf;
     const dt = now - f.prev; f.prev = now;
